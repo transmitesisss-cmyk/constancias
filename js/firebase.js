@@ -4,7 +4,7 @@ import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.5/firebas
 
 // Configuración web del proyecto constancias-2990a.
 export const firebaseConfig = {
-  apiKey: "AIzaSyAlyUpanc__kQWLVkCIZE6bJGXgjTMPFLGA",
+  apiKey: "AIzaSyAUpanC__kCQWLvkCIZF6bJXGxjTMPFLGA",
   authDomain: "constancias-2990a.firebaseapp.com",
   projectId: "constancias-2990a",
   storageBucket: "constancias-2990a.firebasestorage.app",
