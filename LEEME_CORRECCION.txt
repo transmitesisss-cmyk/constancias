@@ -45,3 +45,8 @@ NOTA
 - Este cambio evita los índices compuestos que provocaban el error mostrado en consola.
 - No modifica ni elimina documentos existentes en Firestore.
 - Las reglas firestore.rules incluidas en este ZIP son las mismas reglas compatibles con estos cambios.
+
+
+CORRECCION 4 (10/12/2026)
+- Se incrementa la versión del script a app.js?v=20261210-5 para forzar la descarga del archivo actualizado.
+- La consulta de personal usa solo centroId en Firestore; activo y orden se procesan localmente.

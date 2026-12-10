@@ -1,9 +1,9 @@
 VERIFICAR QUE GITHUB CARGA ESTA VERSION
 
 1. Reemplaza TODOS los archivos del ZIP en la raiz del repositorio.
-2. Confirma en GitHub que index.html contiene: app.js?v=20261210-3
+2. Confirma en GitHub que index.html contiene: app.js?v=20261210-5
 3. Confirma que js/app.js contiene el texto: adminPorCentro: centreRoleAdmin
-4. Abre https://transmitesisss-cmyk.github.io/constancias/js/app.js?v=20261210-3 (ajusta si tu URL es distinta).
+4. Abre https://transmitesisss-cmyk.github.io/constancias/js/app.js?v=20261210-5 (ajusta si tu URL es distinta).
 5. En la consola del navegador, el registro [INICIO] Perfil debe mostrar rolCentro: "admin", adminPorCentro: true y esAdmin: true.
 
 Correo correcto de Authentication/centro: hospitalhmqisss@gmail.com
@@ -12,7 +12,10 @@ No cambies reglas ni borres datos hasta confirmar que esta version se esta ejecu
 
 VERIFICACIÓN CORRECCIÓN 3
 1. Publica todos los archivos del ZIP en la raíz del repositorio.
-2. Comprueba que index.html cargue ./js/app.js?v=20261210-4.
+2. Comprueba que index.html cargue ./js/app.js?v=20261210-5.
 3. Abre la web y realiza Ctrl + Shift + R.
 4. En la consola debe aparecer [INICIO] Personal cargado.
 5. Si aparece un error, copia el mensaje completo que comienza con FirebaseError y su código.
+
+VERIFICACION CORRECCION 4
+Abre /constancias/js/app.js?v=20261210-5 y busca `Solo filtramos por centro en Firestore`. Si aún aparece la consulta con where activo y orderBy nombre, el archivo actualizado no se publicó en la ruta js/app.js.
