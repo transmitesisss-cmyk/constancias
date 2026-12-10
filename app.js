@@ -232,7 +232,7 @@ onAuthStateChanged(auth, async user => {
     etapa = "Cargando motivos";
 
     try {
-      await loadMotives();
+      await const qy = query(   collection(db, "motivos"),   where("centroId", "==", centreId()),   where("activo", "==", true) );;
       console.info("[INICIO] Motivos cargados.");
     } catch (e) {
       console.error("[INICIO] ERROR CARGANDO MOTIVOS:", e);
