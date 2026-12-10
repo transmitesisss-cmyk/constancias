@@ -319,17 +319,55 @@ $("mainNav").addEventListener("click", e => {
 // HORARIOS
 // ==========================================
 
-function suggestExit() {
-
-  const d = new Date(Date.now() + 10 * 60000);
-
-  $("exitTime").value =
-    `${String(d.getHours()).padStart(2, "0")}:` +
-    `${String(d.getMinutes()).padStart(2, "0")}`;
+// Convierte horas a un formato uniforme de 12 horas: hh:mm AM/PM.
+function normalizeTime12(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  const m12 = raw.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (m12) {
+    let h = Number(m12[1]);
+    const min = Number(m12[2]);
+    const ap = m12[3].toUpperCase();
+    if (h < 1 || h > 12 || min > 59) throw new Error("Usa una hora válida, por ejemplo 08:30 AM.");
+    return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")} ${ap}`;
+  }
+  // Acepta también horas antiguas o pegadas en formato 24 h y las convierte.
+  const m24 = raw.match(/^(\d{1,2}):(\d{2})$/);
+  if (m24) {
+    const h24 = Number(m24[1]), min = Number(m24[2]);
+    if (h24 > 23 || min > 59) throw new Error("Hora inválida. Ejemplo: 08:30 AM.");
+    const ap = h24 >= 12 ? "PM" : "AM";
+    const h12 = h24 % 12 || 12;
+    return `${String(h12).padStart(2, "0")}:${String(min).padStart(2, "0")} ${ap}`;
+  }
+  throw new Error("Escribe la hora con AM o PM. Ejemplo: 08:30 AM.");
 }
 
-$("suggestExit").addEventListener("click", suggestExit);
+function displayTime12(value) {
+  if (!value) return "—";
+  try { return normalizeTime12(value); }
+  catch { return String(value); }
+}
 
+function suggestExit() {
+  const d = new Date(Date.now() + 10 * 60000);
+  const h24 = d.getHours();
+  const h12 = h24 % 12 || 12;
+  const ap = h24 >= 12 ? "PM" : "AM";
+  $("exitTime").value = `${String(h12).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")} ${ap}`;
+}
+
+["entryTime", "exitTime"].forEach(id => {
+  const input = $(id);
+  input.addEventListener("blur", () => {
+    if (!input.value.trim()) return;
+    try { input.value = normalizeTime12(input.value); input.setCustomValidity(""); }
+    catch (e) { input.setCustomValidity(e.message); }
+  });
+  input.addEventListener("input", () => input.setCustomValidity(""));
+});
+
+$("suggestExit").addEventListener("click", suggestExit);
 $("entryTime").value = "";
 
 // ==========================================
@@ -793,9 +831,9 @@ function readForm() {
 
     fecha: $("issueDate").value,
 
-    horaEntrada: $("entryTime").value,
+    horaEntrada: normalizeTime12($("entryTime").value),
 
-    horaSalida: $("exitTime").value,
+    horaSalida: normalizeTime12($("exitTime").value),
 
     motivosSeleccionados: [...document.querySelectorAll('input[name="reasonChoice"]:checked')]
       .map(el => ({ id: el.value, nombre: el.dataset.nombre || "" })),
@@ -934,8 +972,8 @@ function showDuplicate(data) {
         <b>${esc(d.motivo)}</b><br>
 
         Fecha: ${esc(d.fecha)} ·
-        Entrada: ${esc(d.horaEntrada)} ·
-        Salida: ${esc(d.horaSalida)}<br>
+        Entrada: ${esc(displayTime12(d.horaEntrada))} ·
+        Salida: ${esc(displayTime12(d.horaSalida))}<br>
 
         Entregó: ${esc(d.quienEntrego)}<br>
 
@@ -1164,8 +1202,8 @@ $("exportMonthlyReport").addEventListener("click", async () => {
         r.tipoPersona || "",
         r.telefono || "",
         r.motivo || "",
-        r.horaEntrada || "",
-        r.horaSalida || "",
+        displayTime12(r.horaEntrada),
+        displayTime12(r.horaSalida),
         r.quienEntrego || "",
         r.observaciones || "",
         r.centroNombre || currentCentre.nombre || centreId(),
@@ -1292,7 +1330,7 @@ async function loadHistory() {
             <td>${esc(d.duiAfiliacion)}</td>
             <td>${esc(d.motivo)}</td>
             <td>
-              ${esc(d.horaEntrada)} – ${esc(d.horaSalida)}
+              ${esc(displayTime12(d.horaEntrada))} – ${esc(displayTime12(d.horaSalida))}
             </td>
             <td>
               <div class="history-actions">
@@ -1488,8 +1526,8 @@ function printRecord(d) {
 
       <p>
         Fecha: ${esc(d.fecha)}<br>
-        Hora de entrada: ${esc(d.horaEntrada)}<br>
-        Hora de salida: ${esc(d.horaSalida)}<br>
+        Hora de entrada: ${esc(displayTime12(d.horaEntrada))}<br>
+        Hora de salida: ${esc(displayTime12(d.horaSalida))}<br>
         Centro: ${esc(d.centroNombre)}<br>
         Entregó: ${esc(d.quienEntrego)}
       </p>

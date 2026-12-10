@@ -77,7 +77,7 @@
           <div class="form-grid">
             <div class="field"><label>Nombre completo *</label><input id="personName" required placeholder="Nombre completo"></div>
             <div class="field"><label>Empresa *</label><input id="personCompany" required placeholder="Empresa o institución"></div>
-            <div class="field"><label>Tipo de persona *</label><select id="personType"><option value="">Seleccionar...</option><option>Cotizante</option><option>Acompañante</option><option>Paciente</option><option>Beneficiario</option><option>Pensionado</option><option>Particular</option><option>Otro</option></select></div>
+            <div class="field"><label>Tipo de persona *</label><select id="personType"><option value="">Seleccionar...</option><option>Paciente</option><option>Acompañante</option><option>Otro</option></select></div>
             <div class="field"><label>Teléfono <span class="optional">(opcional)</span></label><input id="personPhone" placeholder="Número de teléfono"></div>
           </div>
         </div>
@@ -99,8 +99,8 @@
                 </div>
               </div>
             </div>
-            <div class="field"><label>Hora de entrada *</label><input id="entryTime" type="time" required></div>
-            <div class="field"><label>Hora de salida *</label><div class="inline-field"><input id="exitTime" type="time" required><button id="suggestExit" class="btn tiny secondary" type="button">Ahora +10 min</button></div></div>
+            <div class="field"><label>Hora de entrada * <span class="optional">(AM/PM)</span></label><input id="entryTime" type="text" inputmode="text" autocomplete="off" placeholder="08:30 AM" aria-label="Hora de entrada en formato AM o PM" required></div>
+            <div class="field"><label>Hora de salida * <span class="optional">(AM/PM)</span></label><div class="inline-field"><input id="exitTime" type="text" inputmode="text" autocomplete="off" placeholder="04:45 PM" aria-label="Hora de salida en formato AM o PM" required><button id="suggestExit" class="btn tiny secondary" type="button">Ahora +10 min</button></div></div>
             <div class="field"><label>Quién entregó *</label><select id="staffSelect"><option value="">Seleccionar personal...</option></select></div>
             <div class="field full"><label>Observaciones <span class="optional">(opcional)</span></label><textarea id="observations" rows="3" placeholder="Observaciones adicionales"></textarea></div>
           </div>
@@ -148,7 +148,7 @@
             <div class="field"><label>DUI / Afiliación *</label><input id="personRecordDui" placeholder="DUI o número de afiliación"></div>
             <div class="field"><label>Nombre completo *</label><input id="personRecordName" placeholder="Nombre completo"></div>
             <div class="field"><label>Empresa *</label><input id="personRecordCompany" placeholder="Empresa o institución"></div>
-            <div class="field"><label>Tipo de persona</label><select id="personRecordType"><option value="">No especificado</option><option>Cotizante</option><option>Acompañante</option><option>Paciente</option><option>Beneficiario</option><option>Pensionado</option><option>Particular</option><option>Otro</option></select></div>
+            <div class="field"><label>Tipo de persona</label><select id="personRecordType"><option value="">No especificado</option><option>Paciente</option><option>Acompañante</option><option>Otro</option></select></div>
             <div class="field"><label>Teléfono</label><input id="personRecordPhone" placeholder="Número de teléfono"></div>
           </div>
           <div class="form-actions"><button id="savePersonRecord" class="btn primary" type="button">Guardar persona</button><button id="clearPersonRecord" class="btn ghost" type="button">Limpiar</button></div>

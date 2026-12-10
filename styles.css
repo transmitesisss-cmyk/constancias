@@ -111,3 +111,29 @@
 .creator-signature small{display:block;font-size:9px;font-weight:800;letter-spacing:1.4px;color:#607c9b}
 .creator-signature strong{display:block;margin-top:2px;font-size:19px;letter-spacing:1.2px;font-weight:900;color:#123456}
 @media(max-width:600px){.reason-options{grid-template-columns:1fr;max-height:260px}.creator-signature{margin-top:20px;padding:12px 16px}.creator-signature strong{font-size:17px}}
+
+
+/* Movimiento y microinteracciones: sobrias, rápidas y accesibles */
+@keyframes appFadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes softPop{0%{transform:scale(.97);opacity:.65}100%{transform:scale(1);opacity:1}}
+@keyframes shimmerLine{0%{background-position:120% 0}100%{background-position:-120% 0}}
+.app .main{animation:appFadeUp .45s ease both}
+.panel{transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}
+.panel:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(20,43,70,.07);border-color:#d5e3f1}
+.nav-item{transition:background .2s ease,color .2s ease,transform .2s ease}
+.nav-item:hover{transform:translateX(3px)}
+.btn{transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
+.btn:hover{transform:translateY(-1px);box-shadow:0 5px 13px rgba(18,52,86,.12)}
+.btn:active{transform:translateY(0) scale(.98)}
+.field input,.field select,.field textarea{transition:border-color .18s ease,box-shadow .18s ease,background .18s ease}
+.reason-dropdown:not(.hidden){animation:softPop .16s ease both}
+.reason-check{transition:background .16s ease,border-color .16s ease,transform .16s ease,box-shadow .16s ease}
+.reason-check:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(20,43,70,.07)}
+.creator-signature{position:relative;overflow:hidden;transition:transform .2s ease,box-shadow .2s ease}
+.creator-signature:before{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.75) 50%,transparent 65%);background-size:220% 100%;animation:shimmerLine 5s ease-in-out infinite;pointer-events:none}
+.creator-signature:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(18,52,86,.15)}
+.creator-mark{box-shadow:0 5px 12px rgba(18,52,86,.2)}
+/* Campos horarios AM/PM */
+#entryTime,#exitTime{font-variant-numeric:tabular-nums;letter-spacing:.04em;font-weight:650}
+#entryTime::placeholder,#exitTime::placeholder{color:#9aa9b8;font-weight:400;letter-spacing:0}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
