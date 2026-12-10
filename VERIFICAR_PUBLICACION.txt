@@ -1,0 +1,10 @@
+VERIFICAR QUE GITHUB CARGA ESTA VERSION
+
+1. Reemplaza TODOS los archivos del ZIP en la raiz del repositorio.
+2. Confirma en GitHub que index.html contiene: app.js?v=20261210-3
+3. Confirma que js/app.js contiene el texto: adminPorCentro: centreRoleAdmin
+4. Abre https://transmitesisss-cmyk.github.io/constancias/js/app.js?v=20261210-3 (ajusta si tu URL es distinta).
+5. En la consola del navegador, el registro [INICIO] Perfil debe mostrar rolCentro: "admin", adminPorCentro: true y esAdmin: true.
+
+Correo correcto de Authentication/centro: hospitalhmqisss@gmail.com
+No cambies reglas ni borres datos hasta confirmar que esta version se esta ejecutando.

@@ -17,7 +17,7 @@ PASOS PARA PUBLICAR
 5. Abre la web y realiza una recarga forzada con Ctrl + F5.
 
 IMPORTANTE
-- En Firestore > centros > hospitalhmqiss@gmail.com debe existir:
+- En Firestore > centros > hospitalhmqisss@gmail.com debe existir:
   activo: true
   centroId: "HMQ"
   rol: "admin"
