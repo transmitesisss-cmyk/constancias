@@ -168,3 +168,74 @@
 .time-format-hint{display:block;color:#2875b8;font-size:12px;min-height:17px}
 .time-format-hint.time-invalid{color:#c0392b}
 @media(max-width:640px){.time-entry-control{min-height:48px}.time-entry-control select{width:70px;flex-basis:70px}.time-exit-actions{align-items:flex-start;flex-direction:column}}
+
+/* =====================================================
+   REDISEÑO VISUAL MARCENARO · ISSS Atención al Usuario
+   Animaciones suaves, contraste institucional y microinteracciones
+   ===================================================== */
+:root{
+  --navy:#0d2f55;--blue:#1769b0;--blue2:#2b83d2;--pale:#edf6ff;
+  --ink:#142b43;--muted:#687d93;--line:#d8e5f1;--bg:#f2f6fb;
+  --shadow:0 16px 42px rgba(15,48,82,.085)
+}
+body{background:radial-gradient(ellipse at 82% 0%,rgba(66,139,207,.09),transparent 32%),linear-gradient(180deg,#f6f9fd 0%,#eef3f9 100%);background-attachment:fixed}
+.sidebar{background:linear-gradient(165deg,#123b66 0%,#0d2d4f 58%,#092541 100%);box-shadow:8px 0 30px rgba(8,35,62,.12)}
+.side-brand .brand-mark{box-shadow:0 8px 20px rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.16)}
+.nav-item{position:relative;overflow:hidden;border:1px solid transparent;transition:transform .22s cubic-bezier(.2,.8,.2,1),background .22s,border-color .22s,box-shadow .22s}
+.nav-item:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:#8fc9ff;transform:scaleY(0);transition:transform .22s;transform-origin:center}
+.nav-item:hover{transform:translateX(4px);background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.08)}
+.nav-item.active{background:linear-gradient(100deg,rgba(58,133,198,.42),rgba(255,255,255,.08));box-shadow:inset 3px 0 0 #a9d7ff,0 7px 20px rgba(0,0,0,.08)}
+.nav-item.active:before{transform:scaleY(1)}
+.main{animation:mainReveal .65s cubic-bezier(.2,.75,.25,1) both}
+.topbar{position:relative;padding:17px 20px;margin:0 0 25px;border:1px solid rgba(213,226,239,.9);border-radius:18px;background:rgba(255,255,255,.78);backdrop-filter:blur(12px);box-shadow:0 8px 26px rgba(20,53,86,.045)}
+.topbar:after{content:"";position:absolute;left:0;bottom:0;width:76px;height:3px;border-radius:0 4px 4px 0;background:linear-gradient(90deg,#1769b0,#78b9ef)}
+.topbar h2{letter-spacing:-.7px}
+.panel{position:relative;border:1px solid rgba(213,226,239,.95);border-radius:19px;padding:25px;box-shadow:0 7px 24px rgba(20,52,83,.045);transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s,border-color .28s;animation:panelEnter .62s cubic-bezier(.2,.75,.25,1) both}
+.panel:before{content:"";position:absolute;inset:0 18px auto;height:1px;background:linear-gradient(90deg,transparent,rgba(70,145,210,.28),transparent);pointer-events:none}
+.panel:hover{transform:translateY(-3px);box-shadow:0 18px 38px rgba(20,52,83,.09);border-color:#c6d9ec}
+.panel-title{gap:14px}
+.panel-title b{font-size:15px;letter-spacing:-.2px}
+.step{width:36px;height:36px;border-radius:11px;background:linear-gradient(145deg,#e8f3ff,#dcecff);box-shadow:inset 0 0 0 1px rgba(44,117,181,.08);font-size:13px}
+.field label{font-size:12px;color:#344e69}
+.field input,.field select,.field textarea,.toolbar input{border-radius:11px;border-color:#d2dfeb;min-height:46px;transition:border-color .2s,box-shadow .2s,transform .2s,background .2s}
+.field input:hover,.field select:hover,.field textarea:hover{border-color:#a9c5df;background:#fcfdff}
+.field input:focus,.field select:focus,.field textarea:focus,.toolbar input:focus{border-color:#438dca;box-shadow:0 0 0 4px rgba(49,128,194,.12);transform:translateY(-1px)}
+.btn{position:relative;overflow:hidden;border-radius:11px;transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s,background .2s}
+.btn:after{content:"";position:absolute;top:-80%;left:-45%;width:28%;height:260%;background:rgba(255,255,255,.24);transform:rotate(24deg) translateX(-180%);transition:transform .55s;pointer-events:none}
+.btn:hover:after{transform:rotate(24deg) translateX(650%)}
+.btn.primary{background:linear-gradient(115deg,#123d70,#1d67a9 68%,#287fc3);box-shadow:0 7px 16px rgba(18,61,112,.18)}
+.btn.primary:hover{background:linear-gradient(115deg,#164b83,#2879bd);box-shadow:0 10px 22px rgba(18,61,112,.24);transform:translateY(-2px)}
+.btn.secondary{background:linear-gradient(135deg,#edf6ff,#e2effb);border:1px solid #d9e8f6}
+.user-chip{border-radius:14px;box-shadow:0 5px 17px rgba(20,53,86,.045);transition:transform .2s,box-shadow .2s}
+.user-chip:hover{transform:translateY(-2px);box-shadow:0 9px 22px rgba(20,53,86,.09)}
+.reason-toggle{border-radius:13px!important;min-height:58px;transition:transform .2s,box-shadow .2s,border-color .2s!important}
+.reason-toggle:hover{transform:translateY(-1px);box-shadow:0 7px 18px rgba(20,53,86,.08)!important}
+.reason-dropdown{border-radius:15px!important;box-shadow:0 20px 45px rgba(12,42,72,.17)!important;animation:dropdownIn .2s cubic-bezier(.2,.8,.2,1) both}
+.reason-check{border-radius:11px!important}
+.reason-check:has(input:checked){box-shadow:inset 0 0 0 1px rgba(23,105,176,.12),0 4px 12px rgba(23,105,176,.07)}
+.time-entry-control{border-radius:13px;min-height:54px;box-shadow:0 2px 8px rgba(20,53,86,.025)}
+.time-entry-control:focus-within{box-shadow:0 0 0 4px rgba(40,117,199,.12),0 6px 16px rgba(20,53,86,.06);transform:translateY(-1px)}
+.time-entry-control select{cursor:pointer;transition:background .2s,border-color .2s,transform .2s}
+.time-entry-control select:hover{background:#eaf4ff!important;border-color:#9fc4e5!important}
+.time-format-hint{font-weight:650;letter-spacing:.01em}
+.table-wrap{border:1px solid var(--line);border-radius:13px;background:#fff}
+table{border-collapse:separate;border-spacing:0}
+th{background:linear-gradient(180deg,#f3f8fd,#edf4fa)}
+tbody tr{transition:background .18s,transform .18s}
+tbody tr:hover{background:#f6faff}
+.managed-item{border-radius:10px;transition:transform .18s,border-color .18s,box-shadow .18s}
+.managed-item:hover{transform:translateX(2px);border-color:#c3d8eb;box-shadow:0 4px 12px rgba(20,53,86,.05)}
+.toast{border:1px solid rgba(255,255,255,.12);box-shadow:0 14px 35px rgba(7,31,55,.22);animation:toastIn .28s cubic-bezier(.2,.8,.2,1) both}
+.modal-card{border:1px solid rgba(255,255,255,.5);box-shadow:0 28px 80px rgba(5,24,44,.3);animation:modalIn .28s cubic-bezier(.2,.8,.2,1) both}
+.creator-signature{border:1px solid #b7d0e9;background:linear-gradient(125deg,#e8f3ff 0%,#fff 48%,#eaf5ff 100%);box-shadow:0 12px 32px rgba(18,52,86,.14);padding:17px 28px;border-radius:18px;animation:signatureFloat 5s ease-in-out infinite}
+.creator-mark{width:48px;height:48px;border-radius:14px;background:linear-gradient(145deg,#174d80,#0c2d50);box-shadow:0 7px 17px rgba(18,52,86,.25);font-size:25px}
+.creator-signature strong{font-size:23px;letter-spacing:1.5px}
+footer{font-size:11px;color:#71849a}
+@keyframes mainReveal{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes panelEnter{from{opacity:0;transform:translateY(17px) scale(.992)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes dropdownIn{from{opacity:0;transform:translateY(-7px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes toastIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes modalIn{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes signatureFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@media(max-width:650px){.topbar{padding:14px;border-radius:15px;margin-bottom:18px}.panel{padding:18px;border-radius:16px}.creator-signature{padding:13px 18px}.creator-signature strong{font-size:19px}}
+@media(prefers-reduced-motion:reduce){.main,.panel,.creator-signature,.toast,.modal-card,.reason-dropdown{animation:none!important}.panel,.nav-item,.btn,.field input,.field select,.field textarea{transition:none!important}}
