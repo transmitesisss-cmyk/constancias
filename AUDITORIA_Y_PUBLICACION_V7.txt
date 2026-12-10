@@ -1,0 +1,23 @@
+AUDITORIA Y CORRECCION v7 — 10/12/2026
+
+CAMBIOS EN js/app.js
+- loadStaff: consulta únicamente centroId; filtra activo y ordena en memoria.
+- Alta de personal: consulta únicamente centroId; detecta duplicados y activo localmente.
+- Duplicados de constancias: consulta únicamente centroId; filtra personaKey/fecha localmente.
+- Historial: consulta únicamente centroId; filtra fecha/búsqueda/ordena/limita localmente.
+- Motivos: usa una sola condición y orden local.
+- index.html carga app.js?v=20261210-7 para evitar caché anterior.
+- Se agregaron logs [PERSONAL] para comprobar consulta y cantidad recibida.
+
+REGLAS
+Se conserva firestore.rules. La consulta de personal mantiene where centroId == centroId del centro autenticado, requerido por la regla belongsToMyCentre. No se abre la lectura de personal de otros centros.
+
+PUBLICACION OBLIGATORIA
+1. En GitHub reemplaza EXACTAMENTE js/app.js (dentro de carpeta js), no el app.js de la raíz.
+2. Reemplaza index.html de la raíz.
+3. Confirma que GitHub muestre RELEASE 20261210-7 al abrir js/app.js.
+4. En la web usa Ctrl+Shift+R.
+5. En consola deben aparecer [PERSONAL] Consultando colección por centroId y [PERSONAL] Documentos recibidos.
+
+IMPORTANTE
+No es posible garantizar ausencia absoluta de errores sin ejecutar pruebas con la base Firebase real. Las consultas compuestas conocidas fueron eliminadas. Si aun con el archivo RELEASE 20261210-7 publicado aparece FAILED_PRECONDITION/query requires an index en loadStaff, se debe abrir el enlace exacto de creación del índice: eso indicaría que Firestore tiene una exención de índice de campo único para personal.centroId o que el navegador no está descargando este archivo.

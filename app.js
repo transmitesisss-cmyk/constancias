@@ -1,3 +1,4 @@
+// RELEASE 20261210-7 — queries avoid compound indexes; verify deployed file via this marker.
 
 import { auth, db, googleProvider } from "./firebase.js";
 
@@ -473,7 +474,9 @@ async function loadStaff() {
     where("centroId", "==", centreId())
   );
 
+  console.info("[PERSONAL] Consultando colección por centroId:", centreId());
   const snap = await getDocs(qy);
+  console.info("[PERSONAL] Documentos recibidos:", snap.size);
   const staffDocs = snap.docs
     .filter(d => d.data().activo === true)
     .sort((a, b) =>
@@ -540,16 +543,17 @@ $("addStaff").addEventListener("click", async () => {
       return toast("Escribe el nombre del personal.");
     }
 
+    if (!centreId()) throw new Error("El centro no tiene configurado centroId.");
+
+    // La consulta solo usa centroId; la comprobación de activo y duplicado
+    // se realiza localmente para no exigir índices compuestos.
     const qy = query(
       collection(db, "personal"),
-      where("centroId", "==", centreId()),
-      where("activo", "==", true)
+      where("centroId", "==", centreId())
     );
-
     const existente = await getDocs(qy);
-
-    const repetido = existente.docs.some(
-      d => norm(d.data().nombre) === norm(nombre)
+    const repetido = existente.docs.some(d =>
+      d.data().activo === true && norm(d.data().nombre) === norm(nombre)
     );
 
     if (repetido) {
@@ -810,23 +814,20 @@ $("saveConstancia").addEventListener("click", async () => {
 
     const duplicateQ = query(
       collection(db, "constancias"),
-
-      where("centroId", "==", centreId()),
-
-      where("personaKey", "==", pkey),
-
-      where("fecha", "==", v.fecha)
+      where("centroId", "==", centreId())
     );
+    const duplicateSnap = await getDocs(duplicateQ);
+    const duplicateDocs = duplicateSnap.docs
+      .filter(d => d.data().personaKey === pkey && d.data().fecha === v.fecha)
+      .sort((a, b) => (b.data().creadoEn?.toMillis?.() || 0) - (a.data().creadoEn?.toMillis?.() || 0));
 
-    const duplicates = await getDocs(duplicateQ);
-
-    if (!pendingDuplicate && !duplicates.empty) {
+    if (!pendingDuplicate && duplicateDocs.length > 0) {
 
       pendingDuplicate = {
         v,
         pkey,
         personId: pkey,
-        duplicates: duplicates.docs.map(d => ({
+        duplicates: duplicateDocs.map(d => ({
           id: d.id,
           ...d.data()
         }))
@@ -992,23 +993,13 @@ async function loadHistory() {
 
   try {
 
-    const filters = [
-      where("centroId", "==", centreId())
-    ];
+    if (!centreId()) throw new Error("El centro no tiene configurado centroId.");
 
-    if ($("historyDate").value) {
-
-      filters.push(
-        where("fecha", "==", $("historyDate").value)
-      );
-
-    }
-
-    // Sin orderBy/limit en servidor: evitamos índices compuestos.
-    // El filtro por centro siempre permanece para cumplir las reglas.
+    // El servidor filtra solo por centroId para cumplir las reglas.
+    // Fecha, búsqueda, orden y límite se procesan en el navegador.
     const qy = query(
       collection(db, "constancias"),
-      ...filters
+      where("centroId", "==", centreId())
     );
 
     const snap = await getDocs(qy);
