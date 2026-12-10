@@ -8,3 +8,11 @@ VERIFICAR QUE GITHUB CARGA ESTA VERSION
 
 Correo correcto de Authentication/centro: hospitalhmqisss@gmail.com
 No cambies reglas ni borres datos hasta confirmar que esta version se esta ejecutando.
+
+
+VERIFICACIÓN CORRECCIÓN 3
+1. Publica todos los archivos del ZIP en la raíz del repositorio.
+2. Comprueba que index.html cargue ./js/app.js?v=20261210-4.
+3. Abre la web y realiza Ctrl + Shift + R.
+4. En la consola debe aparecer [INICIO] Personal cargado.
+5. Si aparece un error, copia el mensaje completo que comienza con FirebaseError y su código.
