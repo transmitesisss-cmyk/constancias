@@ -76,7 +76,7 @@ service cloud.firestore {
         ])
         && request.resource.data.correoCentro == request.auth.token.email
         && request.resource.data.estado == 'emitida';
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin();  allow delete: if isAdmin()   && belongsToMyCentre(resource.data.centroId);
     }
 
     // Todo usuario de un centro activo puede consultar y agregar motivos.
@@ -86,7 +86,7 @@ service cloud.firestore {
       allow create: if hasActiveCentre()
         && request.resource.data.nombre is string
         && request.resource.data.activo == true;
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin();  allow delete: if isAdmin()   && belongsToMyCentre(resource.data.centroId);
     }
 
     // La lista de quién entrega es independiente por centro.
