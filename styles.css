@@ -1,3 +1,81 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 :root{--navy:#123d70;--blue:#1f65ad;--pale:#edf4fb;--ink:#172536;--muted:#68788b;--line:#dce4ed;--bg:#f4f7fb;--green:#16804a;--amber:#a96508;--shadow:0 12px 35px rgba(20,43,70,.09)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,Arial,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}.hidden{display:none!important}.login-screen{min-height:100vh;display:grid;place-items:center;padding:24px;background:linear-gradient(135deg,#0d315b,#1d5c9a)}.login-card{background:#fff;width:min(440px,100%);padding:42px;border-radius:22px;text-align:center;box-shadow:var(--shadow)}.brand-mark{background:var(--navy);color:#fff;border-radius:14px;padding:15px 18px;font-weight:800;font-size:22px;display:inline-block;letter-spacing:1px}.brand-mark.small{font-size:15px;padding:10px}.eyebrow{font-size:10px;letter-spacing:1.2px;font-weight:800;color:#6b7b8e}.login-card h1{font-size:27px;margin:12px 0 5px}.muted,small{color:var(--muted)}.login-card small{display:block;margin-top:22px;line-height:1.5}.app{min-height:100vh}.sidebar{position:fixed;inset:0 auto 0 0;width:255px;background:#102f52;color:#fff;padding:22px 16px;display:flex;flex-direction:column;z-index:3}.side-brand{display:flex;align-items:center;gap:11px;padding:4px 5px 28px}.side-brand b{display:block;font-size:13px}.side-brand small{display:block;color:#b9cce0;font-size:10px;margin-top:4px}.sidebar nav{display:grid;gap:7px}.nav-item{border:0;background:transparent;color:#d5e2ef;text-align:left;padding:13px 14px;border-radius:10px;font-size:13px}.nav-item:hover,.nav-item.active{background:#214c78;color:white}.side-bottom{margin-top:auto}.centre-label{font-size:11px;color:#c6d7e7;padding:12px 5px}.main{margin-left:255px;padding:28px 34px;max-width:1500px}.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}.topbar h2{margin:6px 0 0;font-size:25px}.user-chip{display:flex;align-items:center;gap:10px;background:#fff;padding:8px 13px;border-radius:12px;border:1px solid var(--line)}.user-chip>span{width:34px;height:34px;border-radius:50%;background:var(--pale);display:grid;place-items:center;color:var(--navy);font-weight:800}.user-chip b,.user-chip small{display:block;font-size:11px}.user-chip small{font-size:10px;margin-top:3px}.section-heading{display:flex;align-items:center;justify-content:space-between;margin:5px 0 18px}.section-heading h3{font-size:20px;margin:0 0 5px}.section-heading p{font-size:12px;color:var(--muted);margin:0}.pill{font-size:10px;padding:7px 10px;border-radius:30px;font-weight:700}.pill.blue{background:#e3effb;color:#1b5b98}.pill.amber{background:#fff2dc;color:#94600d}.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:18px;box-shadow:0 3px 15px rgba(20,43,70,.025)}.panel-title{display:flex;align-items:center;gap:12px;margin-bottom:20px}.panel-title b{display:block;font-size:14px}.panel-title small{display:block;font-size:11px;margin-top:4px}.step{width:31px;height:31px;border-radius:9px;background:var(--pale);color:var(--blue);display:grid;place-items:center;font-weight:800;font-size:12px}.search-row{display:flex;align-items:end;gap:10px}.grow{flex:1}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:17px}.field{display:flex;flex-direction:column;gap:7px}.field label{font-size:11px;font-weight:700;color:#42546a}.optional{font-weight:400;color:#8a97a6}.field input,.field select,.field textarea,.toolbar input{width:100%;border:1px solid #cfd9e4;border-radius:9px;padding:11px 12px;background:#fff;color:var(--ink);outline:none;font-size:12px}.field input:focus,.field select:focus,.field textarea:focus,.toolbar input:focus{border-color:#4b8ccc;box-shadow:0 0 0 3px #e6f1fb}.field textarea{resize:vertical}.inline-field{display:flex;gap:7px}.inline-field input{min-width:0}.btn{border:0;border-radius:9px;padding:11px 16px;font-weight:700;font-size:12px}.btn.primary{background:var(--navy);color:#fff}.btn.primary:hover{background:#1b568e}.btn.secondary{background:#e8f1fa;color:#164f83}.btn.ghost{background:transparent;color:#506176;border:1px solid var(--line)}.btn.wide{width:100%}.btn.tiny{padding:8px;font-size:10px;white-space:nowrap}.form-actions{display:flex;gap:9px;margin-top:20px}.message{font-size:11px;color:var(--muted);margin:9px 0 0}.message.error{color:#b42318}.message.success{color:var(--green)}.toolbar{display:flex;gap:9px;margin-bottom:16px}.toolbar input:first-child{flex:1}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:11px;white-space:nowrap}th{text-align:left;color:#66778b;background:#f5f8fb;font-size:10px}th,td{padding:12px 10px;border-bottom:1px solid #e8edf2}td{color:#34465a}.empty{text-align:center;color:#8492a2;padding:25px}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.notice{background:#fff6e7;border:1px solid #f4dfb8;color:#80520e;padding:13px;border-radius:11px;font-size:11px;margin-bottom:17px}.managed-list{display:grid;gap:7px;margin-top:14px}.managed-item{display:flex;align-items:center;justify-content:space-between;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:11px}.managed-item button{border:0;background:#fff0f0;color:#b42318;border-radius:6px;padding:6px 8px;font-size:10px}footer{display:flex;justify-content:space-between;color:#8794a3;font-size:10px;padding:15px 2px}.modal{position:fixed;inset:0;background:#0b1d30a8;display:grid;place-items:center;padding:18px;z-index:10}.modal-card{width:min(620px,100%);background:#fff;border-radius:17px;padding:24px;max-height:85vh;overflow:auto;box-shadow:var(--shadow)}.modal-head{display:flex;gap:13px;align-items:flex-start}.warning-icon{width:34px;height:34px;flex:none;border-radius:50%;display:grid;place-items:center;background:#fff0d7;color:#a96508;font-weight:900}.modal-head h3{margin:0 0 5px;font-size:17px}.modal-head p{margin:0;color:var(--muted);font-size:11px;line-height:1.5}.duplicate-record{background:#f7f9fc;border:1px solid var(--line);border-radius:10px;padding:13px;margin-top:12px;font-size:11px;line-height:1.7}.duplicate-record b{color:#263f5b}.modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}.toast{position:fixed;bottom:22px;right:22px;background:#163b63;color:#fff;padding:13px 17px;border-radius:10px;font-size:12px;z-index:20;box-shadow:var(--shadow)}@media(max-width:850px){.sidebar{width:210px}.main{margin-left:210px;padding:22px}.admin-grid{grid-template-columns:1fr}}@media(max-width:650px){.sidebar{position:static;width:auto;padding:12px}.side-brand{padding-bottom:12px}.sidebar nav{grid-template-columns:repeat(2,1fr)}.side-bottom{display:flex;align-items:center;gap:8px;margin-top:12px}.side-bottom .btn{width:auto}.main{margin:0;padding:17px}.topbar{align-items:flex-start;gap:12px}.topbar h2{font-size:20px}.user-chip{max-width:48%}.user-chip small{overflow-wrap:anywhere}.form-grid{grid-template-columns:1fr}.section-heading{align-items:flex-start;gap:10px}.search-row,.toolbar{flex-wrap:wrap}.search-row .grow{flex-basis:100%}.modal-actions{flex-direction:column-reverse}.modal-actions .btn{width:100%}footer{gap:10px;flex-direction:column}}
+/* Acciones del historial */
+.history-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.btn.danger {
+  background: #fff0f0;
+  color: #b42318;
+}
+
+.btn.danger:hover {
+  background: #ffe1e1;
+}
+
+/* Reporte Excel */
+.report-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  margin: 0 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fbff;
+}
+
+.report-caption b,
+.report-caption small {
+  display: block;
+}
+
+.report-caption b {
+  font-size: 12px;
+}
+
+.report-caption small {
+  font-size: 10px;
+  margin-top: 4px;
+}
+
+.report-months {
+  display: flex;
+  align-items: end;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.report-months label {
+  display: grid;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.report-months input {
+  border: 1px solid #cfd9e4;
+  border-radius: 8px;
+  padding: 9px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 11px;
+}
+
+@media(max-width:800px) {
+  .report-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .report-months {
+    width: 100%;
+  }
+}
