@@ -137,3 +137,22 @@
 #entryTime,#exitTime{font-variant-numeric:tabular-nums;letter-spacing:.04em;font-weight:650}
 #entryTime::placeholder,#exitTime::placeholder{color:#9aa9b8;font-weight:400;letter-spacing:0}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+
+/* Selector horario nativo: conserva el icono/reloj del navegador y muestra AM/PM debajo. */
+.field input[type="time"]{min-height:44px;cursor:pointer;font-variant-numeric:tabular-nums;font-weight:650;color:#172536}
+.field input[type="time"]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.85;filter:invert(24%) sepia(28%) saturate(1500%) hue-rotate(176deg)}
+.time-format-hint{display:block;min-height:15px;margin-top:-2px;color:#1762a0!important;font-size:11px!important;font-weight:700;letter-spacing:.02em}
+
+/* Animaciones adicionales, manteniendo una interfaz institucional. */
+@keyframes panelRise{from{opacity:0;transform:translateY(18px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes navGlow{0%{box-shadow:inset 0 0 0 0 rgba(255,255,255,0)}100%{box-shadow:inset 3px 0 0 rgba(255,255,255,.75)}}
+@keyframes buttonPulse{0%,100%{box-shadow:0 0 0 0 rgba(31,101,173,0)}50%{box-shadow:0 0 0 5px rgba(31,101,173,.09)}}
+@keyframes footerFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.panel{animation:panelRise .48s cubic-bezier(.2,.75,.25,1) both}
+.panel:nth-of-type(2){animation-delay:.06s}.panel:nth-of-type(3){animation-delay:.12s}
+.nav-item.active{animation:navGlow .35s ease both}
+.btn.primary:focus-visible{outline:3px solid #9bc7ee;outline-offset:3px}
+.field input[type="time"]:focus{box-shadow:0 0 0 4px rgba(56,133,201,.14);transform:translateY(-1px)}
+.creator-signature{animation:panelRise .65s ease both,footerFloat 4.5s ease-in-out 1s infinite}
+@media(prefers-reduced-motion:reduce){.panel,.creator-signature{animation:none!important}}

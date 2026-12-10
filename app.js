@@ -349,26 +349,34 @@ function displayTime12(value) {
   catch { return String(value); }
 }
 
+function updateTimeAmPm(id) {
+  const input = $(id);
+  const output = $(`${id}AmPm`);
+  if (!input || !output) return;
+  if (!input.value) {
+    output.textContent = "Se mostrará en formato AM/PM";
+    return;
+  }
+  output.textContent = normalizeTime12(input.value);
+}
+
 function suggestExit() {
   const d = new Date(Date.now() + 10 * 60000);
-  const h24 = d.getHours();
-  const h12 = h24 % 12 || 12;
-  const ap = h24 >= 12 ? "PM" : "AM";
-  $("exitTime").value = `${String(h12).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")} ${ap}`;
+  $("exitTime").value = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  updateTimeAmPm("exitTime");
 }
 
 ["entryTime", "exitTime"].forEach(id => {
   const input = $(id);
-  input.addEventListener("blur", () => {
-    if (!input.value.trim()) return;
-    try { input.value = normalizeTime12(input.value); input.setCustomValidity(""); }
-    catch (e) { input.setCustomValidity(e.message); }
-  });
-  input.addEventListener("input", () => input.setCustomValidity(""));
+  input.addEventListener("input", () => updateTimeAmPm(id));
+  input.addEventListener("change", () => updateTimeAmPm(id));
+  input.addEventListener("blur", () => updateTimeAmPm(id));
+  updateTimeAmPm(id);
 });
 
 $("suggestExit").addEventListener("click", suggestExit);
 $("entryTime").value = "";
+updateTimeAmPm("entryTime");
 
 // ==========================================
 // MOTIVOS
@@ -1074,6 +1082,7 @@ function clearForm(clearMsg = true) {
   ].forEach(id => $(id).value = "");
 
   $("personType").value = "";
+  updateTimeAmPm("entryTime");
   document.querySelectorAll('input[name="reasonChoice"]').forEach(el => el.checked = false);
   $("staffSelect").value = "";
 

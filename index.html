@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#123d70">
   <title>ISSS · Atención al Usuario</title>
-  <link rel="stylesheet" href="./styles.css?v=20261210-11">
+  <link rel="stylesheet" href="./styles.css?v=20261210-12">
 
 <style id="reason-picker-hotfix">
 /* Selector de motivos: estilos críticos embebidos para evitar caché de GitHub Pages */
@@ -99,8 +99,8 @@
                 </div>
               </div>
             </div>
-            <div class="field"><label>Hora de entrada * <span class="optional">(AM/PM)</span></label><input id="entryTime" type="text" inputmode="text" autocomplete="off" placeholder="08:30 AM" aria-label="Hora de entrada en formato AM o PM" required></div>
-            <div class="field"><label>Hora de salida * <span class="optional">(AM/PM)</span></label><div class="inline-field"><input id="exitTime" type="text" inputmode="text" autocomplete="off" placeholder="04:45 PM" aria-label="Hora de salida en formato AM o PM" required><button id="suggestExit" class="btn tiny secondary" type="button">Ahora +10 min</button></div></div>
+            <div class="field"><label>Hora de entrada * <span class="optional">(AM/PM)</span></label><input id="entryTime" type="time" step="60" aria-label="Hora de entrada" required><small id="entryTimeAmPm" class="time-format-hint">Se mostrará en formato AM/PM</small></div>
+            <div class="field"><label>Hora de salida * <span class="optional">(AM/PM)</span></label><div class="inline-field"><input id="exitTime" type="time" step="60" aria-label="Hora de salida" required><small id="exitTimeAmPm" class="time-format-hint">Se mostrará en formato AM/PM</small><button id="suggestExit" class="btn tiny secondary" type="button">Ahora +10 min</button></div></div>
             <div class="field"><label>Quién entregó *</label><select id="staffSelect"><option value="">Seleccionar personal...</option></select></div>
             <div class="field full"><label>Observaciones <span class="optional">(opcional)</span></label><textarea id="observations" rows="3" placeholder="Observaciones adicionales"></textarea></div>
           </div>
@@ -188,6 +188,6 @@
     </div>
   </div>
   <div id="toast" class="toast hidden"></div>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script> <script type="module" src="./app.js?v=20261210-10"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script> <script type="module" src="./app.js?v=20261210-12"></script>
 </body>
 </html>
