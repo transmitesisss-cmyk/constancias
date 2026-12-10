@@ -391,7 +391,7 @@ async function loadMotives() {
 
 // AGREGAR MOTIVO: DISPONIBLE PARA TODOS LOS CENTROS ACTIVOS
 
-$("addReason").addEventListener("click", async () => {
+$("const existente = await getDocs(   query(     collection(db, "motivos"),     where("centroId", "==", centreId()),     where("activo", "==", true)   ) );").addEventListener("click", async () => {
 
   try {
 
