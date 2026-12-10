@@ -1,0 +1,9 @@
+ISSS Atención al Usuario — corrección de centroId
+
+La corrección evita usar el correo del centro como centroId.
+El documento de Firestore centros/{correo} tiene:
+- ID del documento: correo del centro
+- Campo centroId: código estable, por ejemplo HMQ
+
+La app ahora usa el campo centroId para filtrar y guardar personal/constancias.
+Sube el contenido de esta carpeta al repositorio, reemplazando los archivos existentes.
