@@ -1179,21 +1179,19 @@ $("exportMonthlyReport").addEventListener("click", async () => {
 
 });
 
+
 async function loadHistory() {
-
   try {
+    if (!centreId()) {
+      throw new Error("El centro no tiene configurado centroId.");
+    }
 
-    if (!centreId()) throw new Error("El centro no tiene configurado centroId.");
-
-    // El servidor filtra solo por centroId para cumplir las reglas.
-    // Fecha, búsqueda, orden y límite se procesan en el navegador.
     const qy = query(
       collection(db, "constancias"),
       where("centroId", "==", centreId())
     );
 
     const snap = await getDocs(qy);
-
     const term = norm($("historySearch").value);
 
     const rows = snap.docs.map(d => ({
@@ -1201,7 +1199,8 @@ async function loadHistory() {
       ...d.data()
     }))
     .filter(d =>
-      (!$("historyDate").value || d.fecha === $("historyDate").value) &&
+      (!$("historyDate").value ||
+        d.fecha === $("historyDate").value) &&
       (!term ||
         [d.nombre, d.duiAfiliacion, d.motivo]
           .some(x => norm(x).includes(term)))
@@ -1214,64 +1213,124 @@ async function loadHistory() {
     .slice(0, 250);
 
     $("historyRows").innerHTML = rows.length
-
       ? rows.map(d => `
-
           <tr>
-
             <td>${esc(d.fecha)}</td>
             <td>${esc(d.nombre)}</td>
             <td>${esc(d.duiAfiliacion)}</td>
             <td>${esc(d.motivo)}</td>
-
             <td>
               ${esc(d.horaEntrada)} – ${esc(d.horaSalida)}
             </td>
-
             <td>
-              <button
-                class="btn tiny secondary"
-                data-print="${d.id}">
-                Imprimir
-              </button>
+              <div class="history-actions">
+                <button
+                  class="btn tiny secondary"
+                  type="button"
+                  data-print="${esc(d.id)}">
+                  Imprimir
+                </button>
+
+                ${isAdmin ? `
+                  <button
+                    class="btn tiny danger"
+                    type="button"
+                    data-delete-constancia="${esc(d.id)}">
+                    Eliminar
+                  </button>
+                ` : ""}
+              </div>
             </td>
-
           </tr>
-
         `).join("")
-
       : `
-        <tr>
-          <td colspan="6" class="empty">
-            No se encontraron registros.
-          </td>
-        </tr>
-      `;
+          <tr>
+            <td colspan="6" class="empty">
+              No se encontraron registros.
+            </td>
+          </tr>
+        `;
 
+    // Botón imprimir
     $("historyRows")
       .querySelectorAll("[data-print]")
-      .forEach(b => {
-
-        b.addEventListener("click", () => {
-
-          printRecord(
-            rows.find(x => x.id === b.dataset.print)
+      .forEach(button => {
+        button.addEventListener("click", () => {
+          const record = rows.find(
+            x => x.id === button.dataset.print
           );
 
+          if (record) printRecord(record);
         });
-
       });
 
-  } catch (e) {
+    // Botón eliminar: solo administrador
+    $("historyRows")
+      .querySelectorAll("[data-delete-constancia]")
+      .forEach(button => {
+        button.addEventListener("click", async () => {
+          if (!isAdmin) {
+            return toast(
+              "Solo administración puede eliminar constancias."
+            );
+          }
 
-    console.error("[HISTORIAL]", e);
+          const record = rows.find(
+            x => x.id === button.dataset.deleteConstancia
+          );
+
+          if (!record) {
+            return toast("No se encontró la constancia.");
+          }
+
+          const confirmed = confirm(
+            `¿Eliminar definitivamente esta constancia?\n\n` +
+            `Nombre: ${record.nombre || ""}\n` +
+            `DUI: ${record.duiAfiliacion || ""}\n` +
+            `Fecha: ${record.fecha || ""}\n\n` +
+            `Esta acción no se puede deshacer.`
+          );
+
+          if (!confirmed) return;
+
+          button.disabled = true;
+          button.textContent = "Eliminando...";
+
+          try {
+            await deleteDoc(
+              doc(db, "constancias", record.id)
+            );
+
+            toast("Constancia eliminada correctamente.");
+            await loadHistory();
+
+          } catch (error) {
+            console.error(
+              "[ELIMINAR CONSTANCIA]",
+              error
+            );
+
+            toast(
+              `No se pudo eliminar: ${
+                error.code || ""
+              } ${error.message || error}`
+            );
+
+            button.disabled = false;
+            button.textContent = "Eliminar";
+          }
+        });
+      });
+
+  } catch (error) {
+    console.error("[HISTORIAL]", error);
 
     toast(
-      `No se pudo cargar el historial: ${e.code || ""} ${e.message}`
+      `No se pudo cargar el historial: ${
+        error.code || ""
+      } ${error.message || error}`
     );
-
   }
-
 }
 
 // ==========================================
