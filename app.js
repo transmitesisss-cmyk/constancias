@@ -316,23 +316,19 @@ $("mainNav").addEventListener("click", e => {
 });
 
 // ==========================================
-// HORARIOS
+// HORARIOS — ENTRADA MANUAL CON AM/PM
 // ==========================================
 
-// Convierte horas a un formato uniforme de 12 horas: hh:mm AM/PM.
 function normalizeTime12(value) {
-  const raw = String(value || "").trim();
+  const raw = String(value || "").trim().toUpperCase();
   if (!raw) return "";
-  const m12 = raw.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  const m12 = raw.match(/^(\\d{1,2}):(\\d{2})\\s*(AM|PM)$/);
   if (m12) {
-    let h = Number(m12[1]);
-    const min = Number(m12[2]);
-    const ap = m12[3].toUpperCase();
-    if (h < 1 || h > 12 || min > 59) throw new Error("Usa una hora válida, por ejemplo 08:30 AM.");
+    const h = Number(m12[1]), min = Number(m12[2]), ap = m12[3];
+    if (h < 1 || h > 12 || min > 59) throw new Error("Hora inválida. Ejemplo: 08:30 AM.");
     return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")} ${ap}`;
   }
-  // Acepta también horas antiguas o pegadas en formato 24 h y las convierte.
-  const m24 = raw.match(/^(\d{1,2}):(\d{2})$/);
+  const m24 = raw.match(/^(\\d{1,2}):(\\d{2})$/);
   if (m24) {
     const h24 = Number(m24[1]), min = Number(m24[2]);
     if (h24 > 23 || min > 59) throw new Error("Hora inválida. Ejemplo: 08:30 AM.");
@@ -340,7 +336,16 @@ function normalizeTime12(value) {
     const h12 = h24 % 12 || 12;
     return `${String(h12).padStart(2, "0")}:${String(min).padStart(2, "0")} ${ap}`;
   }
-  throw new Error("Escribe la hora con AM o PM. Ejemplo: 08:30 AM.");
+  throw new Error("Escribe la hora como HH:MM y selecciona AM o PM.");
+}
+
+function readTimeControl(id) {
+  const input = $(id);
+  const period = $(`${id === "entryTime" ? "entry" : "exit"}Period`);
+  if (!input || !period) return "";
+  const raw = input.value.trim();
+  if (!raw) return "";
+  return normalizeTime12(`${raw} ${period.value}`);
 }
 
 function displayTime12(value) {
@@ -352,25 +357,49 @@ function displayTime12(value) {
 function updateTimeAmPm(id) {
   const input = $(id);
   const output = $(`${id}AmPm`);
-  if (!input || !output) return;
-  if (!input.value) {
-    output.textContent = "Se mostrará en formato AM/PM";
+  const period = $(`${id === "entryTime" ? "entry" : "exit"}Period`);
+  if (!input || !output || !period) return;
+  if (!input.value.trim()) {
+    output.textContent = "Escribe la hora y selecciona AM o PM.";
     return;
   }
-  output.textContent = normalizeTime12(input.value);
+  try {
+    output.textContent = normalizeTime12(`${input.value.trim()} ${period.value}`);
+    output.classList.remove("time-invalid");
+  } catch (error) {
+    output.textContent = error.message;
+    output.classList.add("time-invalid");
+  }
+}
+
+function setTimeControl(id, date) {
+  const hour24 = date.getHours();
+  const hour12 = hour24 % 12 || 12;
+  const periodId = id === "entryTime" ? "entryPeriod" : "exitPeriod";
+  $(id).value = `${String(hour12).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  $(periodId).value = hour24 >= 12 ? "PM" : "AM";
+  updateTimeAmPm(id);
 }
 
 function suggestExit() {
-  const d = new Date(Date.now() + 10 * 60000);
-  $("exitTime").value = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  updateTimeAmPm("exitTime");
+  setTimeControl("exitTime", new Date(Date.now() + 10 * 60000));
 }
 
 ["entryTime", "exitTime"].forEach(id => {
   const input = $(id);
-  input.addEventListener("input", () => updateTimeAmPm(id));
-  input.addEventListener("change", () => updateTimeAmPm(id));
-  input.addEventListener("blur", () => updateTimeAmPm(id));
+  const period = $(`${id === "entryTime" ? "entry" : "exit"}Period`);
+  input.addEventListener("input", () => {
+    const digits = input.value.replace(/\\D/g, "").slice(0, 4);
+    if (digits.length === 4) input.value = `${digits.slice(0, 2)}:${digits.slice(2)}`;
+    updateTimeAmPm(id);
+  });
+  input.addEventListener("blur", () => {
+    const digits = input.value.replace(/\\D/g, "");
+    if (digits.length === 3) input.value = `0${digits[0]}:${digits.slice(1)}`;
+    else if (digits.length === 4) input.value = `${digits.slice(0, 2)}:${digits.slice(2)}`;
+    updateTimeAmPm(id);
+  });
+  period.addEventListener("change", () => updateTimeAmPm(id));
   updateTimeAmPm(id);
 });
 
@@ -378,8 +407,6 @@ $("suggestExit").addEventListener("click", suggestExit);
 $("entryTime").value = "";
 updateTimeAmPm("entryTime");
 
-// ==========================================
-// MOTIVOS
 // ==========================================
 
 async function loadMotives() {
@@ -839,9 +866,9 @@ function readForm() {
 
     fecha: $("issueDate").value,
 
-    horaEntrada: normalizeTime12($("entryTime").value),
+    horaEntrada: readTimeControl("entryTime"),
 
-    horaSalida: normalizeTime12($("exitTime").value),
+    horaSalida: readTimeControl("exitTime"),
 
     motivosSeleccionados: [...document.querySelectorAll('input[name="reasonChoice"]:checked')]
       .map(el => ({ id: el.value, nombre: el.dataset.nombre || "" })),

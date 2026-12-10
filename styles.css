@@ -156,3 +156,15 @@
 .field input[type="time"]:focus{box-shadow:0 0 0 4px rgba(56,133,201,.14);transform:translateY(-1px)}
 .creator-signature{animation:panelRise .65s ease both,footerFloat 4.5s ease-in-out 1s infinite}
 @media(prefers-reduced-motion:reduce){.panel,.creator-signature{animation:none!important}}
+
+
+/* Campos de hora manual con selector AM/PM */
+.time-entry-control{display:flex;align-items:center;gap:8px;width:100%;border:1px solid #cbd8e6;border-radius:12px;background:#fff;padding:4px 8px 4px 12px;min-height:50px;transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+.time-entry-control:focus-within{border-color:#2875c7;box-shadow:0 0 0 3px rgba(40,117,199,.13)}
+.time-entry-control input{flex:1;min-width:0;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;padding:9px 2px!important;font-variant-numeric:tabular-nums}
+.time-entry-control select{width:78px;flex:0 0 78px;border:1px solid #d7e2ee!important;border-radius:9px!important;background:#f4f8fc!important;padding:9px 10px!important;font-weight:700;color:#174a7e}
+.time-clock-icon{font-size:24px;color:#2875b8;padding:0 5px;line-height:1}
+.time-exit-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
+.time-format-hint{display:block;color:#2875b8;font-size:12px;min-height:17px}
+.time-format-hint.time-invalid{color:#c0392b}
+@media(max-width:640px){.time-entry-control{min-height:48px}.time-entry-control select{width:70px;flex-basis:70px}.time-exit-actions{align-items:flex-start;flex-direction:column}}
