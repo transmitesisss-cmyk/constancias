@@ -24,3 +24,10 @@ IMPORTANTE
 - La regla de administración por centro se ha habilitado para esta cuenta institucional actual.
 - No se crean otros centros ni se borran documentos existentes.
 - El teléfono y las observaciones siguen siendo opcionales; los demás campos del formulario son obligatorios.
+
+
+CORRECCION 2 (10/12/2026)
+- El apartado Administración queda accesible para todos los usuarios; solo las acciones de desactivar siguen reservadas al rol admin.
+- El rol admin se normaliza desde centros/{correo}.rol.
+- La consulta de personal filtra por centro y filtra activos en el navegador para evitar índices compuestos innecesarios.
+- Se agrega versión al script para reducir el uso de app.js en caché.

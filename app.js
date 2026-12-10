@@ -63,11 +63,11 @@ onAuthStateChanged(auth, async user => {
     // Para el centro HMQ actual, también se reconoce el rol admin guardado
     // directamente en centros/{correo}. Esto evita exigir un segundo documento
     // usuarios/{uid} para la cuenta institucional ya autorizada.
-    const centreRoleAdmin = currentCentre.rol === "admin";
+    const centreRoleAdmin = String(currentCentre.rol || "").trim().toLowerCase() === "admin";
     isAdmin = userRoleAdmin || centreRoleAdmin;
     console.info("[INICIO] Perfil:", {
       uid: user.uid, email, existeDocumentoUsuario: roleSnap.exists(),
-      adminPorUsuario: userRoleAdmin, adminPorCentro: centreRoleAdmin, esAdmin: isAdmin
+      rolCentro: currentCentre.rol || null, adminPorUsuario: userRoleAdmin, adminPorCentro: centreRoleAdmin, esAdmin: isAdmin
     });
 
     $("loginView").classList.add("hidden");
@@ -119,7 +119,6 @@ onAuthStateChanged(auth, async user => {
 
 $("mainNav").addEventListener("click", e => {
   const b = e.target.closest("[data-view]"); if (!b) return;
-  if (b.dataset.view === "admin" && !isAdmin) { toast("No tienes permisos administrativos."); return; }
   document.querySelectorAll(".nav-item").forEach(x => x.classList.toggle("active", x === b));
   document.querySelectorAll(".view").forEach(x => x.classList.add("hidden"));
   $("view-" + b.dataset.view).classList.remove("hidden");
@@ -148,11 +147,14 @@ async function loadMotives() {
   }, isAdmin)));
 }
 async function loadStaff() {
-  const qy = query(collection(db, "personal"), where("centroId", "==", centreId()), where("activo", "==", true));
+  // Consultar solo por centro evita exigir un índice compuesto. El filtro de
+  // activos se aplica localmente; las reglas de Firestore siguen limitando
+  // la lectura a documentos del centro autenticado.
+  const qy = query(collection(db, "personal"), where("centroId", "==", centreId()));
   const snap = await getDocs(qy);
   const sel = $("staffSelect"); sel.innerHTML = '<option value="">Seleccionar personal...</option>';
   const list = $("staffList"); list.innerHTML = "";
-  const docs = snap.docs.slice().sort((a,b) => (a.data().nombre || "").localeCompare(b.data().nombre || "", "es"));
+  const docs = snap.docs.filter(d => d.data().activo === true).slice().sort((a,b) => (a.data().nombre || "").localeCompare(b.data().nombre || "", "es"));
   docs.forEach(d => {
     const o = document.createElement("option"); o.value = d.id; o.textContent = d.data().nombre; sel.appendChild(o);
     list.appendChild(managedRow(d.data().nombre, async () => {

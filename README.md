@@ -40,7 +40,7 @@ Agrega otros centros con el mismo patrón y un `centroId` único.
 El rol admin es el permiso real para administrar motivos, personal y centros. La clave/PIN escrita en el navegador no sustituye reglas de seguridad; no se incluye un PIN compartido inseguro en JavaScript.
 
 ## 4. Motivos y personal
-El administrador puede crear motivos desde Administración. El personal se administra por centro.
+Todos los usuarios autorizados pueden abrir Administración y agregar motivos y personal. Solo un usuario con rol admin puede desactivar registros. El personal se administra por centro.
 Los motivos iniciales deben cargarse desde el catálogo validado por el área; la lista es administrable y no se inventan los textos que no se alcanzan a leer en las capturas.
 
 ## 5. Publicar en GitHub Pages
