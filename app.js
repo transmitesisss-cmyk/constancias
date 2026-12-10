@@ -315,6 +315,50 @@ $("suggestExit").addEventListener("click", suggestExit);
 $("entryTime").value = "";
 
 // ==========================================
+// FILAS DE ADMINISTRACIÓN
+// ==========================================
+
+function managedRow(name, remove) {
+
+  const div = document.createElement("div");
+  div.className = "managed-item";
+
+  const span = document.createElement("span");
+  span.textContent = name;
+
+  div.appendChild(span);
+
+  // Solo administrador puede desactivar registros.
+  if (isAdmin) {
+
+    const btn = document.createElement("button");
+
+    btn.textContent = "Desactivar";
+    btn.className = "btn tiny secondary";
+
+    btn.onclick = async () => {
+
+      if (!confirm(`¿Deseas desactivar "${name}"?`)) {
+        return;
+      }
+
+      try {
+        await remove();
+      } catch (e) {
+        console.error("[GESTIÓN] Error:", e);
+        toast(`No se pudo desactivar: ${e.message}`);
+      }
+
+    };
+
+    div.appendChild(btn);
+
+  }
+
+  return div;
+}
+
+// ==========================================
 // MOTIVOS — SEPARADOS POR CENTRO
 // ==========================================
 
