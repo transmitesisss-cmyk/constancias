@@ -155,12 +155,6 @@ onAuthStateChanged(auth, async user => {
       ...centreSnap.data()
     };
 
-    if (!currentCentre.centroId || typeof currentCentre.centroId !== "string") {
-      throw new Error(
-        `El documento centros/${email} no tiene un campo centroId válido.`
-      );
-    }
-
     console.info("[INICIO] Centro validado:", currentCentre);
 
     // ======================================
@@ -174,7 +168,7 @@ onAuthStateChanged(auth, async user => {
     );
 
     const adminCentro =
-      String(currentCentre.rol || "").trim().toLowerCase() === "admin";
+      currentCentre.rol === "admin";
 
     const adminUsuario =
       roleSnap.exists() &&
@@ -262,17 +256,11 @@ onAuthStateChanged(auth, async user => {
       console.info("[INICIO] Personal cargado.");
     } catch (e) {
       console.error("[INICIO] ERROR CARGANDO PERSONAL:", {
-        codigo: e.code || "",
-        mensaje: e.message || String(e),
-        centroId: centreId(),
-        error: e
+        code: e.code || "",
+        message: e.message || String(e),
+        centreId: centreId()
       });
-      msg(
-        "saveMessage",
-        `No se pudo cargar el personal (${e.code || "error"}): ${e.message || e}`,
-        "error"
-      );
-      toast("No se pudo cargar el personal.");
+      toast("Error cargando personal. Revisa la consola.");
     }
 
     console.info("[INICIO] Acceso completado.");
@@ -351,13 +339,20 @@ $("entryTime").value = "";
 
 async function loadMotives() {
 
-  // Consulta sencilla: evita índices compuestos. El orden se aplica localmente.
+  // Solo un filtro en Firestore. El orden se aplica localmente
+  // para no depender de un índice compuesto.
   const qy = query(
     collection(db, "motivos"),
     where("activo", "==", true)
   );
 
   const snap = await getDocs(qy);
+  const motiveDocs = [...snap.docs].sort((a, b) =>
+    String(a.data().nombre || "").localeCompare(
+      String(b.data().nombre || ""), "es",
+      { sensitivity: "base" }
+    )
+  );
 
   const sel = $("reasonSelect");
 
@@ -366,10 +361,6 @@ async function loadMotives() {
 
   const list = $("reasonList");
   list.innerHTML = "";
-
-  const motiveDocs = snap.docs.slice().sort((a, b) =>
-    (a.data().nombre || "").localeCompare(b.data().nombre || "", "es")
-  );
 
   motiveDocs.forEach(d => {
 
@@ -470,14 +461,27 @@ $("addReason").addEventListener("click", async () => {
 
 async function loadStaff() {
 
-  // Solo filtramos por centro en Firestore. El estado activo y el orden
-  // se procesan localmente para no depender de índices compuestos.
+  if (!centreId()) {
+    throw new Error("El centro no tiene configurado el campo centroId.");
+  }
+
+  // La regla de Firestore exige limitar por centroId.
+  // activo y nombre se filtran/ordenan en el navegador para evitar
+  // índices compuestos.
   const qy = query(
     collection(db, "personal"),
     where("centroId", "==", centreId())
   );
 
   const snap = await getDocs(qy);
+  const staffDocs = snap.docs
+    .filter(d => d.data().activo === true)
+    .sort((a, b) =>
+      String(a.data().nombre || "").localeCompare(
+        String(b.data().nombre || ""), "es",
+        { sensitivity: "base" }
+      )
+    );
 
   const sel = $("staffSelect");
 
@@ -486,12 +490,6 @@ async function loadStaff() {
 
   const list = $("staffList");
   list.innerHTML = "";
-
-  const staffDocs = snap.docs
-    .filter(d => d.data().activo === true)
-    .sort((a, b) =>
-      (a.data().nombre || "").localeCompare(b.data().nombre || "", "es")
-    );
 
   staffDocs.forEach(d => {
 
@@ -810,30 +808,28 @@ $("saveConstancia").addEventListener("click", async () => {
       { merge: true }
     );
 
-    // Consultamos las constancias del centro y detectamos duplicados
-    // localmente para evitar índices compuestos (centro + persona + fecha).
     const duplicateQ = query(
       collection(db, "constancias"),
-      where("centroId", "==", centreId())
+
+      where("centroId", "==", centreId()),
+
+      where("personaKey", "==", pkey),
+
+      where("fecha", "==", v.fecha)
     );
 
-    const duplicateSnap = await getDocs(duplicateQ);
-    const duplicateRows = duplicateSnap.docs
-      .map(d => ({ id: d.id, ...d.data() }))
-      .filter(d => d.personaKey === pkey && d.fecha === v.fecha)
-      .sort((a, b) => {
-        const ta = a.creadoEn?.toMillis?.() || 0;
-        const tb = b.creadoEn?.toMillis?.() || 0;
-        return tb - ta;
-      });
+    const duplicates = await getDocs(duplicateQ);
 
-    if (!pendingDuplicate && duplicateRows.length) {
+    if (!pendingDuplicate && !duplicates.empty) {
 
       pendingDuplicate = {
         v,
         pkey,
         personId: pkey,
-        duplicates: duplicateRows
+        duplicates: duplicates.docs.map(d => ({
+          id: d.id,
+          ...d.data()
+        }))
       };
 
       showDuplicate(pendingDuplicate);
@@ -996,25 +992,38 @@ async function loadHistory() {
 
   try {
 
-    // Una sola condición en servidor: evita índices compuestos.
+    const filters = [
+      where("centroId", "==", centreId())
+    ];
+
+    if ($("historyDate").value) {
+
+      filters.push(
+        where("fecha", "==", $("historyDate").value)
+      );
+
+    }
+
+    // Sin orderBy/limit en servidor: evitamos índices compuestos.
+    // El filtro por centro siempre permanece para cumplir las reglas.
     const qy = query(
       collection(db, "constancias"),
-      where("centroId", "==", centreId())
+      ...filters
     );
 
     const snap = await getDocs(qy);
+
     const term = norm($("historySearch").value);
-    const selectedDate = $("historyDate").value;
 
     const rows = snap.docs.map(d => ({
       id: d.id,
       ...d.data()
     }))
-    .filter(d => !selectedDate || d.fecha === selectedDate)
     .filter(d =>
-      !term ||
-      [d.nombre, d.duiAfiliacion, d.motivo]
-        .some(x => norm(x).includes(term))
+      (!$("historyDate").value || d.fecha === $("historyDate").value) &&
+      (!term ||
+        [d.nombre, d.duiAfiliacion, d.motivo]
+          .some(x => norm(x).includes(term)))
     )
     .sort((a, b) => {
       const ta = a.creadoEn?.toMillis?.() || 0;
@@ -1212,7 +1221,8 @@ $("searchPeople").addEventListener("click", async () => {
     const snap = await getDocs(
       query(
         collection(db, "personas"),
-        limit(500)
+        orderBy("nombre"),
+        limit(300)
       )
     );
 
@@ -1222,8 +1232,6 @@ $("searchPeople").addEventListener("click", async () => {
     })).filter(d =>
       norm(d.nombre).includes(term) ||
       norm(d.duiAfiliacion).includes(term)
-    ).sort((a, b) =>
-      (a.nombre || "").localeCompare(b.nombre || "", "es")
     );
 
     $("peopleRows").innerHTML = rows.length

@@ -1,0 +1,32 @@
+AUDITORÍA TÉCNICA — 10/12/2026
+
+CAUSA CONFIRMADA
+El código que estaba publicado todavía contenía:
+  where("centroId", "==", centreId())
+  where("activo", "==", true)
+  orderBy("nombre")
+en loadStaff(). Esta consulta provoca el error de índice compuesto que aparece en la consola.
+El ZIP anterior tampoco había eliminado ese orderBy; el comentario de LEEME no coincidía con el código real.
+
+CAMBIOS EN ESTA VERSIÓN
+- loadStaff: Firestore filtra únicamente por centroId; activo y orden por nombre se aplican localmente.
+- loadMotives: mantiene el filtro activo y ordena localmente.
+- Detección de duplicados: elimina orderBy innecesario.
+- Historial: elimina orderBy/limit del servidor, filtra y ordena en el navegador, conserva el límite visual de 250.
+- Valida que el documento centros/{correo} tenga centroId.
+- index.html carga js/app.js?v=20261210-6.
+
+REGLAS
+El acceso a personal requiere centroId == centroData().centroId; la consulta loadStaff conserva ese filtro, por lo que sigue cumpliendo la regla.
+El problema mostrado no era causado por reglas de seguridad: el error explícito de Firebase era FAILED_PRECONDITION / query requires an index.
+Se conserva firestore.rules del proyecto en esta entrega; no es necesario cambiar reglas para corregir el índice.
+
+PUBLICACIÓN
+1. Reemplaza la carpeta js completa (especialmente js/app.js), index.html y firestore.rules solo si deseas mantener sincronizado el repositorio.
+2. Asegúrate de no dejar una copia vieja de js/app.js.
+3. Espera GitHub Pages y abre la web con Ctrl+Shift+R.
+4. Comprueba que Network/Sources muestre app.js?v=20261210-6.
+5. La consola debe mostrar [INICIO] Personal cargado.
+
+NOTA DE RENDIMIENTO
+El historial ahora descarga los registros del centro y limita a 250 después de filtrar/ordenar localmente. Para bases muy grandes convendrá crear índices compuestos y volver a paginar desde servidor.
