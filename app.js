@@ -376,6 +376,26 @@ async function loadMotives() {
     });
   }
 
+  // Cerrar el desplegable al hacer clic fuera o pulsar Escape.
+  if (!document.documentElement.dataset.reasonDismissBound) {
+    document.documentElement.dataset.reasonDismissBound = "1";
+    document.addEventListener("click", event => {
+      const picker = document.querySelector(".reason-picker");
+      const menu = $("reasonDropdown");
+      const button = $("reasonToggle");
+      if (picker && menu && button && !picker.contains(event.target)) {
+        menu.classList.add("hidden");
+        button.setAttribute("aria-expanded", "false");
+      }
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") {
+        $("reasonDropdown")?.classList.add("hidden");
+        $("reasonToggle")?.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
   if (searchInput && !searchInput.dataset.bound) {
     searchInput.dataset.bound = "1";
     searchInput.addEventListener("input", () => {
