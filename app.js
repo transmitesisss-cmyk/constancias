@@ -550,3 +550,63 @@ async function loadStaff() {
   });
 
 }
+
+// ==========================================
+// AGREGAR PERSONAL QUE ENTREGA — POR CENTRO
+// ==========================================
+
+$("addStaff").addEventListener("click", async () => {
+  const input = $("newStaff");
+  const nombre = input.value.trim();
+
+  try {
+    if (!currentUser || !currentCentre || !centreId()) {
+      return toast("No se pudo identificar el centro. Cierra sesión y vuelve a entrar.");
+    }
+
+    if (!nombre) {
+      input.focus();
+      return toast("Escribe el nombre del personal.");
+    }
+
+    // Evitar nombres duplicados dentro del mismo centro.
+    const existentes = await getDocs(
+      query(
+        collection(db, "personal"),
+        where("centroId", "==", centreId())
+      )
+    );
+
+    const repetido = existentes.docs.some(d =>
+      d.data().activo === true &&
+      norm(d.data().nombre) === norm(nombre)
+    );
+
+    if (repetido) {
+      return toast("Ese personal ya está registrado en este centro.");
+    }
+
+    await addDoc(collection(db, "personal"), {
+      nombre,
+      centroId: centreId(),
+      activo: true,
+      creadoPor: currentUser.uid,
+      correoCreador: currentUser.email || "",
+      creadoEn: serverTimestamp()
+    });
+
+    input.value = "";
+    await loadStaff();
+    toast("Personal agregado correctamente.");
+
+  } catch (e) {
+    console.error("[PERSONAL] Error al agregar:", {
+      code: e.code || "",
+      message: e.message || String(e),
+      centreId: centreId()
+    });
+
+    toast(`No se pudo agregar personal: ${e.code || ""} ${e.message || e}`);
+  }
+});
+
