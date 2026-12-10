@@ -81,7 +81,7 @@ service cloud.firestore {
 
     // Todo usuario de un centro activo puede consultar y agregar motivos.
     // Solo administración puede modificar/desactivar/eliminar motivos existentes.
-    match /motivos/{motivoId} {
+    match /motivos/{motivoId} {   allow read: if belongsToMyCentre(resource.data.centroId);    allow create: if belongsToMyCentre(request.resource.data.centroId)     && request.resource.data.nombre is string     && request.resource.data.activo == true;    allow update: if isAdmin()     && belongsToMyCentre(resource.data.centroId)     && request.resource.data.centroId == resource.data.centroId;    allow delete: if isAdmin()     && belongsToMyCentre(resource.data.centroId); } {
       allow read: if hasActiveCentre();
       allow create: if hasActiveCentre()
         && request.resource.data.nombre is string
