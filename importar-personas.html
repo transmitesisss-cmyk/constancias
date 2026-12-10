@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Importar personas · ISSS</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#17324f;font:16px system-ui,Segoe UI,Arial}
+main{max-width:850px;margin:36px auto;padding:24px}.card{background:white;border:1px solid #dbe5f1;border-radius:18px;padding:24px;box-shadow:0 8px 30px #17324f12}
+h1{margin:0 0 8px;font-size:27px}.muted{color:#61758c}.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:18px 0}
+button{border:0;border-radius:10px;padding:12px 18px;background:#14518a;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}
+input[type=file]{padding:12px;border:1px solid #d5dfeb;border-radius:10px;width:100%;background:#fff}
+label{display:flex;gap:10px;align-items:flex-start;margin:15px 0}.status{background:#eef4fb;border-radius:10px;padding:14px;white-space:pre-wrap;min-height:56px}
+progress{width:100%;height:18px}.warn{color:#8a4b00}.good{color:#087443}.small{font-size:13px}
+</style>
+</head>
+<body><main><div class="card">
+<h1>Importación de personas a Firebase</h1>
+<p class="muted">ISSS · Atención al Usuario. Inicia sesión con una cuenta autorizada de un centro activo.</p>
+<div class="row"><button id="login">Iniciar sesión con Google</button><button id="logout" disabled>Cerrar sesión</button></div>
+<p id="session" class="status">Verificando sesión...</p>
+<hr style="border:0;border-top:1px solid #e4ebf3;margin:22px 0">
+<h2>1. Seleccionar archivo CSV</h2>
+<p class="muted small">Selecciona <b>personas_para_importar.csv</b> del paquete de importación. No cambies los encabezados.</p>
+<input id="file" type="file" accept=".csv,text/csv">
+<label><input id="updateExisting" type="checkbox"> <span><b>Actualizar personas que ya existen</b><br><span class="muted small">Por defecto se conservan los registros actuales y solo se agregan los que faltan. Activa esto únicamente si deseas reemplazar nombre/empresa con los valores de la hoja.</span></span></label>
+<div class="row"><button id="import" disabled>Importar personas</button></div>
+<progress id="progress" value="0" max="100" hidden></progress>
+<p id="status" class="status">Esperando archivo y sesión autorizada.</p>
+<p class="muted small">La importación se procesa en lotes de 400 registros. Si se interrumpe, puedes ejecutarla otra vez: los registros ya importados se detectan y se omiten, salvo que actives actualizar existentes.</p>
+</div></main>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import { getFirestore, doc, getDoc, collection, getDocs, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAUpanC__kCQWLvkCIZF6bJXGxjTMPFLGA",
+  authDomain: "constancias-2990a.firebaseapp.com",
+  projectId: "constancias-2990a",
+  storageBucket: "constancias-2990a.firebasestorage.app",
+  messagingSenderId: "565929964122",
+  appId: "1:565929964122:web:121333803acc170c58c9e63"
+};
+const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app), provider=new GoogleAuthProvider();
+provider.setCustomParameters({prompt:"select_account"});
+let user=null, activeCentre=false, csvRows=[];
+const $=id=>document.getElementById(id);
+function status(t,kind=""){ $("status").textContent=t; $("status").className="status "+kind; }
+$("login").onclick=async()=>{try{await signInWithPopup(auth,provider)}catch(e){$("session").textContent=e.code+": "+e.message}};
+$("logout").onclick=()=>signOut(auth);
+onAuthStateChanged(auth,async u=>{
+ user=u;activeCentre=false;
+ if(!u){$("session").textContent="No has iniciado sesión.";$("login").disabled=false;$("logout").disabled=true;refresh();return;}
+ try{
+  const email=(u.email||"").trim().toLowerCase();
+  const c=await getDoc(doc(db,"centros",email));
+  if(!c.exists()||c.data().activo!==true) throw new Error("La cuenta no está autorizada como centro activo.");
+  activeCentre=true;
+  $("session").textContent="Sesión autorizada: "+email+" · Centro: "+(c.data().nombre||c.data().centroId||"sin nombre");
+  $("login").disabled=true;$("logout").disabled=false;
+ }catch(e){$("session").textContent="Acceso no autorizado: "+e.message;activeCentre=false;}
+ refresh();
+});
+function refresh(){ $("import").disabled=!(activeCentre&&csvRows.length); }
+function parseCSV(text){
+ text=text.replace(/^\uFEFF/,"");
+ const out=[];let row=[],field="",quoted=false;
+ for(let i=0;i<text.length;i++){
+  const ch=text[i],next=text[i+1];
+  if(quoted){if(ch==='"'&&next==='"'){field+='"';i++;}else if(ch==='"'){quoted=false;}else{field+=ch;}}
+  else if(ch==='"'){quoted=true;}
+  else if(ch===","){row.push(field);field="";}
+  else if(ch==="\n"){row.push(field);out.push(row);row=[];field="";}
+  else if(ch!=="\\r"){field+=ch;}
+ }
+ row.push(field);if(row.some(x=>x!==""))out.push(row);
+ const headers=out.shift().map(x=>x.trim());
+ return out.map(cols=>Object.fromEntries(headers.map((h,i)=>[h,(cols[i]??"").trim()])));
+}
+$("file").addEventListener("change",async e=>{
+ csvRows=[];
+ const file=e.target.files?.[0];if(!file){refresh();return;}
+ try{
+  const txt=await file.text();csvRows=parseCSV(txt);
+  const required=["docId","duiAfiliacion","nombre","empresa","tipoPersona","telefono","activo"];
+  const first=csvRows[0]||{};
+  if(required.some(k=>!(k in first)))throw new Error("El CSV no tiene los encabezados requeridos.");
+  csvRows=csvRows.filter(r=>r.docId&&r.duiAfiliacion&&r.nombre);
+  status("Archivo: "+file.name+"\nRegistros válidos listos: "+csvRows.length.toLocaleString("es-SV"),"good");
+ }catch(err){csvRows=[];status("No se pudo leer el CSV: "+err.message,"warn");}
+ refresh();
+});
+$("import").onclick=async()=>{
+ if(!activeCentre||!user||!csvRows.length)return;
+ $("import").disabled=true;$("progress").hidden=false;$("progress").value=0;
+ try{
+  status("Consultando personas que ya existen en Firebase...");
+  const existingSnap=await getDocs(collection(db,"personas"));
+  const existing=new Set(existingSnap.docs.map(d=>d.id));
+  const update=$("updateExisting").checked;
+  const pending=csvRows.filter(r=>update||!existing.has(r.docId));
+  const skipped=csvRows.length-pending.length;
+  let written=0;
+  for(let start=0;start<pending.length;start+=400){
+   const chunk=pending.slice(start,start+400),batch=writeBatch(db);
+   for(const r of chunk){
+    const ref=doc(db,"personas",r.docId);
+    batch.set(ref,{
+      duiAfiliacion:r.duiAfiliacion,
+      nombre:r.nombre,
+      empresa:r.empresa,
+      tipoPersona:r.tipoPersona||"No especificado",
+      telefono:r.telefono||"",
+      activo:true,
+      origenImportacion:"Constancias de permanencia 2027",
+      actualizadoEn:serverTimestamp(),
+      ...(existing.has(r.docId)?{}:{creadoEn:serverTimestamp(),creadoPor:user.uid})
+    },{merge:true});
+   }
+   await batch.commit();written+=chunk.length;
+   $("progress").value=pending.length?Math.round(written/pending.length*100):100;
+   status("Importando... "+written.toLocaleString("es-SV")+" / "+pending.length.toLocaleString("es-SV")+"\nOmitidos por existir: "+skipped.toLocaleString("es-SV"));
+  }
+  status("Importación finalizada.\nNuevos/actualizados: "+written.toLocaleString("es-SV")+"\nOmitidos por existir: "+skipped.toLocaleString("es-SV")+"\nTotal revisado: "+csvRows.length.toLocaleString("es-SV"),"good");
+ }catch(e){
+  console.error("[IMPORTACION]",e);
+  status("La importación se detuvo. Los lotes anteriores sí pueden haberse guardado.\n"+(e.code||"")+" "+e.message+"\nPuedes repetirla; se omitirán los documentos ya creados.","warn");
+ }finally{refresh();}
+};
+</script></body></html>

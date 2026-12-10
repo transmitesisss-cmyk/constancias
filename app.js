@@ -1,0 +1,1322 @@
+// RELEASE 20261210-8 — stable queries, central people directory create/edit, import support.
+
+import { auth, db, googleProvider } from "./firebase.js";
+
+import {
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  query,
+  where,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+// ==========================================
+// CONFIGURACIÓN GENERAL
+// ==========================================
+
+const $ = id => document.getElementById(id);
+
+let currentUser = null;
+let currentCentre = null;
+let isAdmin = false;
+let foundPerson = null;
+let pendingDuplicate = null;
+
+const today = () => {
+  const d = new Date();
+  const off = d.getTimezoneOffset();
+  return new Date(d.getTime() - off * 60000)
+    .toISOString().slice(0, 10);
+};
+
+const norm = s =>
+  (s || "").toString().trim().toLowerCase().replace(/\s+/g, "");
+
+const idKey = s =>
+  norm(s).replace(/[^a-z0-9]/g, "");
+
+const centreId = () => currentCentre?.centroId;
+
+const msg = (id, text, type = "") => {
+  const e = $(id);
+  if (e) {
+    e.textContent = text;
+    e.className = `message ${type}`;
+  }
+};
+
+const toast = text => {
+  const e = $("toast");
+  if (e) {
+    e.textContent = text;
+    e.classList.remove("hidden");
+    setTimeout(() => e.classList.add("hidden"), 3200);
+  }
+};
+
+const esc = s =>
+  String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[c]));
+
+// ==========================================
+// AUTENTICACIÓN
+// ==========================================
+
+async function login() {
+  msg("loginMessage", "Abriendo Google...");
+
+  try {
+    await signInWithPopup(auth, googleProvider);
+  } catch (e) {
+    console.error("[LOGIN]", e);
+    msg(
+      "loginMessage",
+      `${e.code || "Error"}: ${e.message}`,
+      "error"
+    );
+  }
+}
+
+$("googleLogin").addEventListener("click", login);
+
+$("logoutBtn").addEventListener("click", () => signOut(auth));
+
+// ==========================================
+// SESIÓN Y VALIDACIÓN DEL CENTRO
+// ==========================================
+
+onAuthStateChanged(auth, async user => {
+
+  if (!user) {
+    currentUser = null;
+    currentCentre = null;
+    isAdmin = false;
+
+    $("loginView").classList.remove("hidden");
+    $("appView").classList.add("hidden");
+
+    return;
+  }
+
+  currentUser = user;
+
+  let etapa = "Preparando sesión";
+
+  try {
+
+    etapa = "Consultando centro";
+
+    if (!user.email) {
+      throw new Error("La cuenta no tiene correo electrónico.");
+    }
+
+    const email = user.email.trim().toLowerCase();
+
+    console.info("[INICIO] Consultando centro:", email);
+
+    const centreSnap = await getDoc(
+      doc(db, "centros", email)
+    );
+
+    if (!centreSnap.exists() ||
+        centreSnap.data().activo !== true) {
+
+      await signOut(auth);
+
+      msg(
+        "loginMessage",
+        "Este correo no está autorizado como centro.",
+        "error"
+      );
+
+      return;
+    }
+
+    currentCentre = {
+      id: centreSnap.id,
+      ...centreSnap.data()
+    };
+
+    console.info("[INICIO] Centro validado:", currentCentre);
+
+    // ======================================
+    // CORRECCIÓN PRINCIPAL DEL ADMINISTRADOR
+    // ======================================
+
+    etapa = "Consultando permisos";
+
+    const roleSnap = await getDoc(
+      doc(db, "usuarios", user.uid)
+    );
+
+    const adminCentro =
+      currentCentre.rol === "admin";
+
+    const adminUsuario =
+      roleSnap.exists() &&
+      roleSnap.data().rol === "admin" &&
+      roleSnap.data().activo === true;
+
+    isAdmin = adminCentro || adminUsuario;
+
+    console.info("[INICIO] Perfil:", {
+      uid: user.uid,
+      email,
+      rolCentro: currentCentre.rol,
+      existeDocumentoUsuario: roleSnap.exists(),
+      esAdmin: isAdmin
+    });
+
+    // ======================================
+    // MOSTRAR APLICACIÓN
+    // ======================================
+
+    $("loginView").classList.add("hidden");
+    $("appView").classList.remove("hidden");
+
+    $("centreLabel").textContent =
+      currentCentre.nombre ||
+      currentCentre.centroId ||
+      currentCentre.id;
+
+    $("userName").textContent =
+      user.displayName || "Usuario";
+
+    $("userEmail").textContent = user.email || "";
+
+    $("userInitial").textContent =
+      (user.displayName || user.email || "U")
+      .charAt(0).toUpperCase();
+
+    $("adminBadge").textContent = isAdmin
+      ? "Administrador autorizado"
+      : "Gestión de motivos y personal";
+
+    $("adminBadge").className =
+      `pill ${isAdmin ? "blue" : "amber"}`;
+
+    // Los usuarios normales también pueden acceder
+    // a la gestión de motivos y personal.
+    $("view-admin").querySelector(".notice")
+      .classList.add("hidden");
+
+    $("mainNav")
+      .querySelector('[data-view="admin"]')
+      .classList.remove("hidden");
+
+    $("issueDate").value = today();
+
+    suggestExit();
+
+    // ======================================
+    // CARGAR MOTIVOS
+    // ======================================
+
+    etapa = "Cargando motivos";
+
+    try {
+      await loadMotives();
+      console.info("[INICIO] Motivos cargados.");
+    } catch (e) {
+      console.error("[INICIO] ERROR CARGANDO MOTIVOS:", e);
+
+      msg(
+        "saveMessage",
+        `Error cargando motivos: ${e.code || ""} ${e.message}`,
+        "error"
+      );
+    }
+
+    // ======================================
+    // CARGAR PERSONAL
+    // ======================================
+
+    etapa = "Cargando personal";
+
+    try {
+      await loadStaff();
+      console.info("[INICIO] Personal cargado.");
+    } catch (e) {
+      console.error("[INICIO] ERROR CARGANDO PERSONAL:", {
+        code: e.code || "",
+        message: e.message || String(e),
+        centreId: centreId()
+      });
+      toast("Error cargando personal. Revisa la consola.");
+    }
+
+    console.info("[INICIO] Acceso completado.");
+
+  } catch (e) {
+
+    console.error("[INICIO] ERROR:", {
+      etapa,
+      codigo: e.code || "",
+      mensaje: e.message || String(e),
+      email: user.email,
+      uid: user.uid
+    });
+
+    await signOut(auth);
+
+    msg(
+      "loginMessage",
+      `Error en "${etapa}": ${e.code || ""} - ${e.message}`,
+      "error"
+    );
+  }
+});
+
+// ==========================================
+// NAVEGACIÓN
+// ==========================================
+
+$("mainNav").addEventListener("click", e => {
+
+  const b = e.target.closest("[data-view]");
+  if (!b) return;
+
+  if (b.dataset.view === "admin" && !currentCentre) {
+    toast("No se ha identificado el centro.");
+    return;
+  }
+
+  document.querySelectorAll(".nav-item")
+    .forEach(x => x.classList.toggle("active", x === b));
+
+  document.querySelectorAll(".view")
+    .forEach(x => x.classList.add("hidden"));
+
+  $("view-" + b.dataset.view).classList.remove("hidden");
+
+  $("pageTitle").textContent = ({
+    registro: "Nueva constancia",
+    historial: "Historial",
+    personas: "Base de personas",
+    admin: "Gestión de motivos y personal"
+  })[b.dataset.view];
+
+});
+
+// ==========================================
+// HORARIOS
+// ==========================================
+
+function suggestExit() {
+
+  const d = new Date(Date.now() + 10 * 60000);
+
+  $("exitTime").value =
+    `${String(d.getHours()).padStart(2, "0")}:` +
+    `${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+$("suggestExit").addEventListener("click", suggestExit);
+
+$("entryTime").value = "";
+
+// ==========================================
+// MOTIVOS
+// ==========================================
+
+async function loadMotives() {
+
+  // Solo un filtro en Firestore. El orden se aplica localmente
+  // para no depender de un índice compuesto.
+  const qy = query(
+    collection(db, "motivos"),
+    where("activo", "==", true)
+  );
+
+  const snap = await getDocs(qy);
+  const motiveDocs = [...snap.docs].sort((a, b) =>
+    String(a.data().nombre || "").localeCompare(
+      String(b.data().nombre || ""), "es",
+      { sensitivity: "base" }
+    )
+  );
+
+  const sel = $("reasonSelect");
+
+  sel.innerHTML =
+    '<option value="">Seleccionar motivo...</option>';
+
+  const list = $("reasonList");
+  list.innerHTML = "";
+
+  motiveDocs.forEach(d => {
+
+    const data = d.data();
+
+    const o = document.createElement("option");
+    o.value = d.id;
+    o.textContent = data.nombre;
+
+    sel.appendChild(o);
+
+    list.appendChild(
+      managedRow(
+        data.nombre,
+        async () => {
+          await updateDoc(
+            doc(db, "motivos", d.id),
+            { activo: false }
+          );
+
+          await loadMotives();
+          toast("Motivo desactivado.");
+        }
+      )
+    );
+
+  });
+}
+
+// AGREGAR MOTIVO: DISPONIBLE PARA TODOS LOS CENTROS ACTIVOS
+
+$("addReason").addEventListener("click", async () => {
+
+  try {
+
+    if (!currentUser || !currentCentre) {
+      return toast("Debes iniciar sesión.");
+    }
+
+    const nombre = $("newReason").value.trim();
+
+    if (!nombre) {
+      return toast("Escribe el nombre del motivo.");
+    }
+
+    const nombreNormalizado = norm(nombre);
+
+    const existente = await getDocs(
+      query(
+        collection(db, "motivos"),
+        where("activo", "==", true)
+      )
+    );
+
+    const repetido = existente.docs.some(
+      d => norm(d.data().nombre) === nombreNormalizado
+    );
+
+    if (repetido) {
+      return toast("Este motivo ya existe.");
+    }
+
+    await addDoc(collection(db, "motivos"), {
+
+      nombre,
+      activo: true,
+
+      creadoPor: currentUser.uid,
+      correoCreador: currentUser.email,
+
+      centroId: centreId(),
+
+      creadoEn: serverTimestamp()
+
+    });
+
+    $("newReason").value = "";
+
+    await loadMotives();
+
+    toast("Motivo agregado correctamente.");
+
+  } catch (e) {
+
+    console.error("[MOTIVOS] Error:", e);
+
+    toast(
+      `No se pudo agregar el motivo: ${e.code || ""} ${e.message}`
+    );
+
+  }
+
+});
+
+// ==========================================
+// PERSONAL QUE ENTREGA
+// ==========================================
+
+async function loadStaff() {
+
+  if (!centreId()) {
+    throw new Error("El centro no tiene configurado el campo centroId.");
+  }
+
+  // La regla de Firestore exige limitar por centroId.
+  // activo y nombre se filtran/ordenan en el navegador para evitar
+  // índices compuestos.
+  const qy = query(
+    collection(db, "personal"),
+    where("centroId", "==", centreId())
+  );
+
+  console.info("[PERSONAL] Consultando colección por centroId:", centreId());
+  const snap = await getDocs(qy);
+  console.info("[PERSONAL] Documentos recibidos:", snap.size);
+  const staffDocs = snap.docs
+    .filter(d => d.data().activo === true)
+    .sort((a, b) =>
+      String(a.data().nombre || "").localeCompare(
+        String(b.data().nombre || ""), "es",
+        { sensitivity: "base" }
+      )
+    );
+
+  const sel = $("staffSelect");
+
+  sel.innerHTML =
+    '<option value="">Seleccionar personal...</option>';
+
+  const list = $("staffList");
+  list.innerHTML = "";
+
+  staffDocs.forEach(d => {
+
+    const data = d.data();
+
+    const o = document.createElement("option");
+
+    o.value = d.id;
+    o.textContent = data.nombre;
+
+    sel.appendChild(o);
+
+    list.appendChild(
+      managedRow(
+        data.nombre,
+        async () => {
+
+          await updateDoc(
+            doc(db, "personal", d.id),
+            { activo: false }
+          );
+
+          await loadStaff();
+
+          toast("Personal desactivado.");
+
+        }
+      )
+    );
+
+  });
+
+}
+
+// AGREGAR PERSONAL: DISPONIBLE PARA TODOS LOS CENTROS ACTIVOS
+
+$("addStaff").addEventListener("click", async () => {
+
+  try {
+
+    if (!currentUser || !currentCentre) {
+      return toast("Debes iniciar sesión.");
+    }
+
+    const nombre = $("newStaff").value.trim();
+
+    if (!nombre) {
+      return toast("Escribe el nombre del personal.");
+    }
+
+    if (!centreId()) throw new Error("El centro no tiene configurado centroId.");
+
+    // La consulta solo usa centroId; la comprobación de activo y duplicado
+    // se realiza localmente para no exigir índices compuestos.
+    const qy = query(
+      collection(db, "personal"),
+      where("centroId", "==", centreId())
+    );
+    const existente = await getDocs(qy);
+    const repetido = existente.docs.some(d =>
+      d.data().activo === true && norm(d.data().nombre) === norm(nombre)
+    );
+
+    if (repetido) {
+      return toast("Esta persona ya está registrada.");
+    }
+
+    await addDoc(collection(db, "personal"), {
+
+      nombre,
+
+      centroId: centreId(),
+
+      activo: true,
+
+      creadoPor: currentUser.uid,
+      correoCreador: currentUser.email,
+
+      creadoEn: serverTimestamp()
+
+    });
+
+    $("newStaff").value = "";
+
+    await loadStaff();
+
+    toast("Personal agregado correctamente.");
+
+  } catch (e) {
+
+    console.error("[PERSONAL] Error:", e);
+
+    toast(
+      `No se pudo agregar personal: ${e.code || ""} ${e.message}`
+    );
+
+  }
+
+});
+
+// ==========================================
+// FILAS DE ADMINISTRACIÓN
+// ==========================================
+
+function managedRow(name, remove) {
+
+  const div = document.createElement("div");
+  div.className = "managed-item";
+
+  const span = document.createElement("span");
+  span.textContent = name;
+
+  div.appendChild(span);
+
+  // Solo administrador puede desactivar registros.
+  if (isAdmin) {
+
+    const btn = document.createElement("button");
+
+    btn.textContent = "Desactivar";
+    btn.className = "btn tiny secondary";
+
+    btn.onclick = async () => {
+
+      if (!confirm(`¿Deseas desactivar "${name}"?`)) {
+        return;
+      }
+
+      try {
+        await remove();
+      } catch (e) {
+        console.error("[GESTIÓN] Error:", e);
+        toast(`No se pudo desactivar: ${e.message}`);
+      }
+
+    };
+
+    div.appendChild(btn);
+
+  }
+
+  return div;
+}
+
+// ==========================================
+// BÚSQUEDA DE PERSONAS
+// ==========================================
+
+$("searchPerson").addEventListener("click", searchPerson);
+
+$("personId").addEventListener("keydown", e => {
+  if (e.key === "Enter") searchPerson();
+});
+
+async function searchPerson() {
+
+  const raw = $("personId").value.trim();
+
+  if (!raw) {
+    return msg("personStatus", "Ingresa DUI o afiliación.", "error");
+  }
+
+  try {
+
+    const snap = await getDoc(
+      doc(db, "personas", idKey(raw))
+    );
+
+    if (snap.exists()) {
+
+      foundPerson = {
+        id: snap.id,
+        ...snap.data()
+      };
+
+      $("personName").value = foundPerson.nombre || "";
+      $("personCompany").value = foundPerson.empresa || "";
+      $("personType").value = foundPerson.tipoPersona || "";
+      $("personPhone").value = foundPerson.telefono || "";
+
+      msg(
+        "personStatus",
+        "Persona encontrada. Puedes actualizar los datos al guardar.",
+        "success"
+      );
+
+    } else {
+
+      foundPerson = null;
+
+      $("personName").value = "";
+      $("personCompany").value = "";
+      $("personType").value = "";
+      $("personPhone").value = "";
+
+      msg(
+        "personStatus",
+        "No existe. Completa los datos para agregarla a la base compartida.",
+        "success"
+      );
+
+    }
+
+  } catch (e) {
+
+    console.error("[PERSONAS] Buscar:", e);
+
+    msg(
+      "personStatus",
+      `Error al buscar (${e.code || ""}): ${e.message}`,
+      "error"
+    );
+
+  }
+
+}
+
+// ==========================================
+// FORMULARIO DE CONSTANCIAS
+// ==========================================
+
+function readForm() {
+
+  const v = {
+
+    duiAfiliacion: $("personId").value.trim(),
+
+    nombre: $("personName").value.trim(),
+
+    empresa: $("personCompany").value.trim(),
+
+    tipoPersona: $("personType").value,
+
+    telefono: $("personPhone").value.trim(),
+
+    fecha: $("issueDate").value,
+
+    horaEntrada: $("entryTime").value,
+
+    horaSalida: $("exitTime").value,
+
+    motivoId: $("reasonSelect").value,
+
+    motivo:
+      $("reasonSelect").selectedOptions[0]?.textContent || "",
+
+    quienEntregoId: $("staffSelect").value,
+
+    quienEntrego:
+      $("staffSelect").selectedOptions[0]?.textContent || "",
+
+    observaciones: $("observations").value.trim()
+
+  };
+
+  const required = [
+    "duiAfiliacion",
+    "nombre",
+    "empresa",
+    "tipoPersona",
+    "fecha",
+    "horaEntrada",
+    "horaSalida",
+    "motivoId",
+    "quienEntregoId"
+  ];
+
+  if (required.some(k => !v[k])) {
+    throw new Error("Completa todos los campos obligatorios.");
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.fecha)) {
+    throw new Error("Fecha inválida.");
+  }
+
+  return v;
+}
+
+$("saveConstancia").addEventListener("click", async () => {
+
+  try {
+
+    if (!currentUser || !currentCentre) {
+      throw new Error("Sesión o centro no identificado.");
+    }
+
+    const v = readForm();
+
+    const pkey = idKey(v.duiAfiliacion);
+
+    if (!pkey) {
+      throw new Error("DUI o afiliación inválido.");
+    }
+
+    await setDoc(
+      doc(db, "personas", pkey),
+      {
+
+        duiAfiliacion: v.duiAfiliacion,
+        nombre: v.nombre,
+        empresa: v.empresa,
+        tipoPersona: v.tipoPersona,
+        telefono: v.telefono,
+
+        activo: true,
+
+        actualizadoEn: serverTimestamp(),
+
+        ...(foundPerson
+          ? {}
+          : {
+              creadoEn: serverTimestamp(),
+              creadoPor: currentUser.uid
+            })
+
+      },
+      { merge: true }
+    );
+
+    const duplicateQ = query(
+      collection(db, "constancias"),
+      where("centroId", "==", centreId())
+    );
+    const duplicateSnap = await getDocs(duplicateQ);
+    const duplicateDocs = duplicateSnap.docs
+      .filter(d => d.data().personaKey === pkey && d.data().fecha === v.fecha)
+      .sort((a, b) => (b.data().creadoEn?.toMillis?.() || 0) - (a.data().creadoEn?.toMillis?.() || 0));
+
+    if (!pendingDuplicate && duplicateDocs.length > 0) {
+
+      pendingDuplicate = {
+        v,
+        pkey,
+        personId: pkey,
+        duplicates: duplicateDocs.map(d => ({
+          id: d.id,
+          ...d.data()
+        }))
+      };
+
+      showDuplicate(pendingDuplicate);
+
+      return;
+    }
+
+    await writeConstancia(v, pkey);
+
+  } catch (e) {
+
+    console.error("[CONSTANCIAS] Guardar:", e);
+
+    msg("saveMessage", e.message, "error");
+
+  }
+
+});
+
+// ==========================================
+// DETECCIÓN DE DUPLICADOS
+// ==========================================
+
+function showDuplicate(data) {
+
+  $("duplicateList").innerHTML =
+    data.duplicates.map(d => `
+
+      <div class="duplicate-record">
+
+        <b>${esc(d.motivo)}</b><br>
+
+        Fecha: ${esc(d.fecha)} ·
+        Entrada: ${esc(d.horaEntrada)} ·
+        Salida: ${esc(d.horaSalida)}<br>
+
+        Entregó: ${esc(d.quienEntrego)}<br>
+
+        Observaciones:
+        ${esc(d.observaciones || "Sin observaciones registradas")}
+
+      </div>
+
+    `).join("");
+
+  $("duplicateModal").classList.remove("hidden");
+
+}
+
+$("cancelDuplicate").addEventListener("click", () => {
+
+  $("duplicateModal").classList.add("hidden");
+
+  pendingDuplicate = null;
+
+});
+
+$("continueDuplicate").addEventListener("click", async () => {
+
+  if (!pendingDuplicate) return;
+
+  const p = pendingDuplicate;
+
+  pendingDuplicate = null;
+
+  $("duplicateModal").classList.add("hidden");
+
+  try {
+
+    await writeConstancia(p.v, p.pkey);
+
+  } catch (e) {
+
+    console.error("[CONSTANCIAS] Continuar duplicado:", e);
+
+    msg("saveMessage", e.message, "error");
+
+  }
+
+});
+
+// ==========================================
+// GUARDAR CONSTANCIA
+// ==========================================
+
+async function writeConstancia(v, pkey) {
+
+  await addDoc(collection(db, "constancias"), {
+
+    ...v,
+
+    personaKey: pkey,
+
+    personaId: pkey,
+
+    centroId: centreId(),
+
+    centroNombre: currentCentre.nombre,
+
+    correoCentro: currentUser.email,
+
+    creadoPor: currentUser.uid,
+
+    creadoEn: serverTimestamp(),
+
+    estado: "emitida"
+
+  });
+
+  msg(
+    "saveMessage",
+    "Constancia guardada correctamente.",
+    "success"
+  );
+
+  toast("Constancia registrada.");
+
+  $("historyDate").value = v.fecha;
+
+  clearForm(false);
+
+}
+
+function clearForm(clearMsg = true) {
+
+  [
+    "personId",
+    "personName",
+    "personCompany",
+    "personPhone",
+    "entryTime",
+    "observations"
+  ].forEach(id => $(id).value = "");
+
+  $("personType").value = "";
+  $("reasonSelect").value = "";
+  $("staffSelect").value = "";
+
+  $("issueDate").value = today();
+
+  suggestExit();
+
+  foundPerson = null;
+
+  if (clearMsg) {
+    msg("saveMessage", "");
+  }
+
+}
+
+$("clearForm").addEventListener("click", () => clearForm());
+
+// ==========================================
+// HISTORIAL
+// ==========================================
+
+$("loadHistory").addEventListener("click", loadHistory);
+
+async function loadHistory() {
+
+  try {
+
+    if (!centreId()) throw new Error("El centro no tiene configurado centroId.");
+
+    // El servidor filtra solo por centroId para cumplir las reglas.
+    // Fecha, búsqueda, orden y límite se procesan en el navegador.
+    const qy = query(
+      collection(db, "constancias"),
+      where("centroId", "==", centreId())
+    );
+
+    const snap = await getDocs(qy);
+
+    const term = norm($("historySearch").value);
+
+    const rows = snap.docs.map(d => ({
+      id: d.id,
+      ...d.data()
+    }))
+    .filter(d =>
+      (!$("historyDate").value || d.fecha === $("historyDate").value) &&
+      (!term ||
+        [d.nombre, d.duiAfiliacion, d.motivo]
+          .some(x => norm(x).includes(term)))
+    )
+    .sort((a, b) => {
+      const ta = a.creadoEn?.toMillis?.() || 0;
+      const tb = b.creadoEn?.toMillis?.() || 0;
+      return tb - ta;
+    })
+    .slice(0, 250);
+
+    $("historyRows").innerHTML = rows.length
+
+      ? rows.map(d => `
+
+          <tr>
+
+            <td>${esc(d.fecha)}</td>
+            <td>${esc(d.nombre)}</td>
+            <td>${esc(d.duiAfiliacion)}</td>
+            <td>${esc(d.motivo)}</td>
+
+            <td>
+              ${esc(d.horaEntrada)} – ${esc(d.horaSalida)}
+            </td>
+
+            <td>
+              <button
+                class="btn tiny secondary"
+                data-print="${d.id}">
+                Imprimir
+              </button>
+            </td>
+
+          </tr>
+
+        `).join("")
+
+      : `
+        <tr>
+          <td colspan="6" class="empty">
+            No se encontraron registros.
+          </td>
+        </tr>
+      `;
+
+    $("historyRows")
+      .querySelectorAll("[data-print]")
+      .forEach(b => {
+
+        b.addEventListener("click", () => {
+
+          printRecord(
+            rows.find(x => x.id === b.dataset.print)
+          );
+
+        });
+
+      });
+
+  } catch (e) {
+
+    console.error("[HISTORIAL]", e);
+
+    toast(
+      `No se pudo cargar el historial: ${e.code || ""} ${e.message}`
+    );
+
+  }
+
+}
+
+// ==========================================
+// IMPRESIÓN DE CONSTANCIAS
+// ==========================================
+
+function printRecord(d) {
+
+  if (!d) return;
+
+  const w = window.open(
+    "",
+    "_blank",
+    "width=800,height=900"
+  );
+
+  if (!w) {
+    return toast("El navegador bloqueó la ventana de impresión.");
+  }
+
+  w.document.write(`
+
+    <html>
+
+    <head>
+
+      <title>Constancia ISSS</title>
+
+      <style>
+
+        body {
+          font: 15px Arial;
+          padding: 45px;
+          color: #172536;
+        }
+
+        h1 {
+          text-align: center;
+          color: #123d70;
+        }
+
+        hr {
+          margin: 25px 0;
+        }
+
+        p {
+          line-height: 1.8;
+        }
+
+        .foot {
+          margin-top: 70px;
+          text-align: center;
+        }
+
+      </style>
+
+    </head>
+
+    <body>
+
+      <h1>
+        INSTITUTO SALVADOREÑO DEL SEGURO SOCIAL
+      </h1>
+
+      <h2 style="text-align:center">
+        CONSTANCIA
+      </h2>
+
+      <hr>
+
+      <p>
+        Por medio de la presente se hace constar que
+        <b>${esc(d.nombre)}</b>,
+        DUI/Afiliación
+        <b>${esc(d.duiAfiliacion)}</b>,
+        empresa
+        <b>${esc(d.empresa)}</b>,
+        tipo de persona
+        <b>${esc(d.tipoPersona)}</b>,
+        se presentó por el siguiente motivo:
+        <b>${esc(d.motivo)}</b>.
+      </p>
+
+      <p>
+        Fecha: ${esc(d.fecha)}<br>
+        Hora de entrada: ${esc(d.horaEntrada)}<br>
+        Hora de salida: ${esc(d.horaSalida)}<br>
+        Centro: ${esc(d.centroNombre)}<br>
+        Entregó: ${esc(d.quienEntrego)}
+      </p>
+
+      <p>
+        Observaciones:
+        ${esc(d.observaciones || "Ninguna")}
+      </p>
+
+      <div class="foot">
+        ____________________________<br>
+        ${esc(d.quienEntrego)}
+      </div>
+
+      <script>
+        window.onload = () => window.print();
+      <\/script>
+
+    </body>
+
+    </html>
+
+  `);
+
+  w.document.close();
+
+}
+
+// ==========================================
+// DIRECTORIO CENTRAL DE PERSONAS
+// ==========================================
+
+function clearPersonEditor() {
+  ["personRecordId", "personRecordDui", "personRecordName", "personRecordCompany", "personRecordPhone"].forEach(id => {
+    const el = $(id); if (el) el.value = "";
+  });
+  if ($("personRecordType")) $("personRecordType").value = "";
+  if ($("savePersonRecord")) $("savePersonRecord").textContent = "Guardar persona";
+  if ($("personEditorTitle")) $("personEditorTitle").textContent = "Agregar persona a la base";
+}
+
+async function searchPeople() {
+  const raw = $("peopleSearch").value.trim();
+  const term = norm(raw);
+  if (term.length < 2) {
+    toast("Escribe al menos 2 caracteres para buscar.");
+    return;
+  }
+  const body = $("peopleRows");
+  body.innerHTML = '<tr><td colspan="6" class="empty">Buscando...</td></tr>';
+  try {
+    let docs = [];
+    const exactKey = idKey(raw);
+    // La búsqueda exacta por DUI/afiliación usa el ID del documento.
+    if (exactKey) {
+      const exact = await getDoc(doc(db, "personas", exactKey));
+      if (exact.exists()) docs.push(exact);
+    }
+    // Para nombres o coincidencias parciales se consulta el directorio autorizado
+    // y se filtra localmente. No se usa orderBy/limit que requiera índices extra.
+    if (!docs.length || !/^[0-9-]+$/.test(raw)) {
+      const snap = await getDocs(collection(db, "personas"));
+      docs = snap.docs.filter(d => {
+        const x = d.data();
+        return norm(x.nombre).includes(term) ||
+          norm(x.duiAfiliacion).includes(term) ||
+          norm(x.empresa).includes(term);
+      });
+    }
+    const rows = docs.map(d => ({id:d.id, ...d.data()}))
+      .sort((a,b) => String(a.nombre||"").localeCompare(String(b.nombre||""), "es", {sensitivity:"base"}));
+    body.innerHTML = rows.length ? rows.map(d => `
+      <tr>
+        <td>${esc(d.nombre)}</td>
+        <td>${esc(d.duiAfiliacion)}</td>
+        <td>${esc(d.empresa)}</td>
+        <td>${esc(d.tipoPersona || "No especificado")}</td>
+        <td>${esc(d.telefono || "—")}</td>
+        <td><button class="btn tiny secondary" type="button" data-edit-person="${esc(d.id)}">Editar</button></td>
+      </tr>`).join("") : '<tr><td colspan="6" class="empty">Sin resultados.</td></tr>';
+  } catch (e) {
+    console.error("[PERSONAS] Consulta:", e);
+    body.innerHTML = '<tr><td colspan="6" class="empty">No se pudo consultar el directorio.</td></tr>';
+    toast(`Error consultando personas: ${e.code || ""} ${e.message || e}`);
+  }
+}
+
+$("searchPeople").addEventListener("click", searchPeople);
+$("peopleSearch").addEventListener("keydown", e => {
+  if (e.key === "Enter") searchPeople();
+});
+
+$("savePersonRecord").addEventListener("click", async () => {
+  try {
+    if (!currentUser || !currentCentre) throw new Error("Debes iniciar sesión con un centro autorizado.");
+    const dui = $("personRecordDui").value.trim();
+    const nombre = $("personRecordName").value.trim();
+    const empresa = $("personRecordCompany").value.trim();
+    const tipoPersona = $("personRecordType").value || "No especificado";
+    const telefono = $("personRecordPhone").value.trim();
+    const key = idKey(dui);
+    if (!key) throw new Error("Escribe un DUI o número de afiliación válido.");
+    if (!nombre || !empresa) throw new Error("Nombre y empresa son obligatorios.");
+    const existingId = $("personRecordId").value.trim();
+    if (existingId && existingId !== key) {
+      throw new Error("No se permite cambiar el DUI/afiliación al editar. Crea un registro nuevo si corresponde.");
+    }
+    const ref = doc(db, "personas", key);
+    const current = await getDoc(ref);
+    const payload = {
+      duiAfiliacion: dui,
+      nombre,
+      empresa,
+      tipoPersona,
+      telefono,
+      activo: true,
+      actualizadoEn: serverTimestamp(),
+      ...(current.exists() ? {} : {creadoEn: serverTimestamp(), creadoPor: currentUser.uid})
+    };
+    await setDoc(ref, payload, {merge:true});
+    clearPersonEditor();
+    toast(current.exists() ? "Persona actualizada." : "Persona agregada a la base compartida.");
+    $("peopleSearch").value = dui;
+    await searchPeople();
+  } catch (e) {
+    console.error("[PERSONAS] Guardado:", e);
+    toast(`No se pudo guardar la persona: ${e.code || ""} ${e.message || e}`);
+  }
+});
+
+$("clearPersonRecord").addEventListener("click", clearPersonEditor);
+
+$("peopleRows").addEventListener("click", async e => {
+  const btn = e.target.closest("[data-edit-person]");
+  if (!btn) return;
+  try {
+    const snap = await getDoc(doc(db, "personas", btn.dataset.editPerson));
+    if (!snap.exists()) throw new Error("El registro ya no existe.");
+    const d = snap.data();
+    $("personRecordId").value = snap.id;
+    $("personRecordDui").value = d.duiAfiliacion || "";
+    $("personRecordName").value = d.nombre || "";
+    $("personRecordCompany").value = d.empresa || "";
+    $("personRecordType").value = d.tipoPersona || "";
+    $("personRecordPhone").value = d.telefono || "";
+    $("personEditorTitle").textContent = "Editar persona";
+    $("savePersonRecord").textContent = "Guardar cambios";
+    $("personRecordName").focus();
+  } catch (err) {
+    console.error("[PERSONAS] Edición:", err);
+    toast(`No se pudo abrir el registro: ${err.message || err}`);
+  }
+});

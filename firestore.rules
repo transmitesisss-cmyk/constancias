@@ -1,0 +1,104 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null && request.auth.token.email != null;
+    }
+
+    function centrePath() {
+      return /databases/$(database)/documents/centros/$(request.auth.token.email);
+    }
+
+    function hasActiveCentre() {
+      return signedIn()
+        && exists(centrePath())
+        && get(centrePath()).data.activo == true;
+    }
+
+    function centreData() {
+      return get(centrePath()).data;
+    }
+
+    // Admin puede provenir del perfil usuarios/{uid} o del documento
+    // centros/{correo}. El segundo método habilita la cuenta HMQ actual.
+    function isAdmin() {
+      return signedIn() && (
+        (
+          exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+          && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'admin'
+          && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.activo == true
+        )
+        ||
+        (
+          exists(centrePath())
+          && get(centrePath()).data.activo == true
+          && get(centrePath()).data.rol == 'admin'
+        )
+      );
+    }
+
+    function belongsToMyCentre(centreId) {
+      return hasActiveCentre() && centreData().centroId == centreId;
+    }
+
+    match /centros/{email} {
+      allow get: if signedIn() && email == request.auth.token.email;
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /usuarios/{uid} {
+      allow get: if signedIn() && (uid == request.auth.uid || isAdmin());
+      allow list, create, update, delete: if isAdmin();
+    }
+
+    match /personas/{personId} {
+      allow read: if hasActiveCentre();
+      allow create, update: if hasActiveCentre()
+        && request.resource.data.keys().hasAll([
+          'duiAfiliacion','nombre','empresa','tipoPersona','telefono','activo'
+        ])
+        && request.resource.data.duiAfiliacion is string
+        && request.resource.data.nombre is string
+        && request.resource.data.empresa is string
+        && request.resource.data.tipoPersona is string
+        && request.resource.data.telefono is string;
+      allow delete: if isAdmin();
+    }
+
+    match /constancias/{constanciaId} {
+      allow read: if isAdmin() || belongsToMyCentre(resource.data.centroId);
+      allow create: if belongsToMyCentre(request.resource.data.centroId)
+        && request.resource.data.keys().hasAll([
+          'personaKey','duiAfiliacion','nombre','empresa','tipoPersona',
+          'fecha','horaEntrada','horaSalida','motivo','quienEntrego',
+          'centroId','correoCentro','estado'
+        ])
+        && request.resource.data.correoCentro == request.auth.token.email
+        && request.resource.data.estado == 'emitida';
+      allow update, delete: if isAdmin();
+    }
+
+    // Todo usuario de un centro activo puede consultar y agregar motivos.
+    // Solo administración puede modificar/desactivar/eliminar motivos existentes.
+    match /motivos/{motivoId} {
+      allow read: if hasActiveCentre();
+      allow create: if hasActiveCentre()
+        && request.resource.data.nombre is string
+        && request.resource.data.activo == true;
+      allow update, delete: if isAdmin();
+    }
+
+    // La lista de quién entrega es independiente por centro.
+    // Cualquier usuario autenticado de un centro activo puede agregar nombres.
+    match /personal/{personalId} {
+      allow read: if belongsToMyCentre(resource.data.centroId);
+      allow create: if hasActiveCentre()
+        && request.resource.data.centroId == centreData().centroId
+        && request.resource.data.nombre is string
+        && request.resource.data.activo == true;
+      allow update, delete: if isAdmin()
+        && belongsToMyCentre(resource.data.centroId);
+    }
+  }
+}

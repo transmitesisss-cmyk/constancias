@@ -1,0 +1,27 @@
+ISSS · ATENCIÓN AL USUARIO — PAQUETE COMPLETO PARA GITHUB
+
+ESTRUCTURA: descomprime el ZIP y sube el CONTENIDO de la carpeta constancias-github-release a la raíz del repositorio. No subas una carpeta envolvente.
+
+Archivos incluidos:
+- index.html
+- js/app.js y js/firebase.js
+- css/styles.css
+- firestore.rules
+- importar-personas.html (herramienta auxiliar de importación)
+
+No incluye CSV ni Excel con datos personales. Mantén personas_para_importar.csv en tu computadora y selecciónalo desde la herramienta de importación.
+
+PUBLICACIÓN:
+1. En GitHub, entra al repositorio constancias y reemplaza los archivos manteniendo exactamente las rutas/nombres.
+2. La aplicación usa ./js/app.js?v=20261210-8. Comprueba ese marcador en la consola o abriendo el archivo JS publicado.
+3. En Firebase Console > Firestore > Reglas, revisa y publica firestore.rules si deseas aplicar las reglas incluidas. No reemplaces reglas sin comparar si has hecho cambios propios.
+4. Espera GitHub Pages y recarga con Ctrl+Shift+R.
+5. Prueba login, carga de motivos/personal, búsqueda de persona, alta/edición, guardado de constancia e historial.
+
+PERSONAS:
+- El directorio se comparte entre centros activos.
+- Buscar DUI exacto consulta el documento por ID; búsquedas parciales recorren el directorio autorizado y filtran en navegador.
+- Alta/edición guarda en personas/{idKey(DUI o afiliación)}. No se permite cambiar el identificador al editar para evitar documentos huérfanos.
+
+NOTA DE VERIFICACIÓN:
+Este paquete evita consultas con orderBy/limit y filtros compuestos en la aplicación. La conexión con Firebase y permisos reales solo puede certificarse después de publicar y probar en el proyecto del usuario.
