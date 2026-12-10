@@ -79,3 +79,10 @@
     width: 100%;
   }
 }
+
+
+/* Selección múltiple de motivos */
+.reason-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:9px;margin-top:8px}
+.reason-check{display:flex;align-items:center;gap:10px;padding:11px 13px;border:1px solid var(--border,#d8e1eb);border-radius:10px;background:var(--surface,#fff);cursor:pointer;font-weight:500}
+.reason-check input{width:18px;height:18px;accent-color:#1769aa;flex:0 0 auto}
+.reason-check:has(input:checked){border-color:#1769aa;background:#eef6ff}
