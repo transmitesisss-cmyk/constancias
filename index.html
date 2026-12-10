@@ -74,6 +74,28 @@
         <div class="section-heading"><div><h3>Historial de constancias</h3><p>Solo se muestran las constancias del centro autenticado.</p></div></div>
         <div class="panel">
           <div class="toolbar"><input id="historySearch" placeholder="Buscar por DUI, nombre o motivo"><input id="historyDate" type="date"><button id="loadHistory" class="btn secondary">Buscar</button></div>
+          <div class="report-toolbar">
+  <div class="report-caption">
+    <b>Reporte Excel por meses</b>
+    <small>Cada mes se exportará en una hoja independiente.</small>
+  </div>
+
+  <div class="report-months">
+    <label>
+      Desde
+      <input id="reportMonthFrom" type="month">
+    </label>
+
+    <label>
+      Hasta
+      <input id="reportMonthTo" type="month">
+    </label>
+
+    <button id="exportMonthlyReport" class="btn primary" type="button">
+      Descargar .xlsx
+    </button>
+  </div>
+</div>
           <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Persona</th><th>DUI / Afiliación</th><th>Motivo</th><th>Horario</th><th>Acción</th></tr></thead><tbody id="historyRows"><tr><td colspan="6" class="empty">Selecciona Buscar para consultar.</td></tr></tbody></table></div>
         </div>
       </section>
