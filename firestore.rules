@@ -1,0 +1,60 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function centreDoc() {
+      return get(/databases/$(database)/documents/centros/$(request.auth.token.email)).data;
+    }
+    function activeCentre() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/centros/$(request.auth.token.email))
+        && centreDoc().activo == true;
+    }
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol == 'admin'
+        && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.activo == true;
+    }
+    function myCentre(centreId) { return activeCentre() && centreDoc().centroId == centreId; }
+
+    match /centros/{email} {
+      allow get: if signedIn() && email == request.auth.token.email;
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+    match /usuarios/{uid} {
+      allow get: if signedIn() && (uid == request.auth.uid || isAdmin());
+      allow list, create, update, delete: if isAdmin();
+    }
+    match /personas/{personId} {
+      allow read: if activeCentre();
+      allow create, update: if activeCentre()
+        && request.resource.data.keys().hasAll(['duiAfiliacion','nombre','empresa','tipoPersona','telefono','activo'])
+        && request.resource.data.duiAfiliacion is string
+        && request.resource.data.nombre is string
+        && request.resource.data.empresa is string
+        && request.resource.data.tipoPersona is string
+        && request.resource.data.telefono is string;
+      allow delete: if isAdmin();
+    }
+    match /constancias/{constanciaId} {
+      allow read: if isAdmin() || myCentre(resource.data.centroId);
+      allow create: if myCentre(request.resource.data.centroId)
+        && request.resource.data.keys().hasAll(['personaKey','duiAfiliacion','nombre','empresa','tipoPersona','fecha','horaEntrada','horaSalida','motivo','quienEntrego','centroId','correoCentro','estado'])
+        && request.resource.data.correoCentro == request.auth.token.email
+        && request.resource.data.estado == 'emitida';
+      allow update, delete: if isAdmin() || (myCentre(resource.data.centroId) && isAdmin());
+    }
+    match /motivos/{motivoId} {
+      allow read: if activeCentre();
+      allow create, update, delete: if isAdmin();
+    }
+    match /personal/{personalId} {
+      allow read: if myCentre(resource.data.centroId);
+      allow create: if activeCentre() && isAdmin()
+        && request.resource.data.centroId == centreDoc().centroId;
+      allow update, delete: if isAdmin();
+    }
+  }
+}
