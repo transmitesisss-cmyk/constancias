@@ -353,38 +353,84 @@ async function loadMotives() {
     )
   );
 
-  const sel = $("reasonOptions");
-  sel.innerHTML = "";
+  const container = $("reasonOptions");
+  container.innerHTML = "";
+  const searchInput = $("reasonSearch");
+  const dropdown = $("reasonDropdown");
+  const toggle = $("reasonToggle");
+  const countLabel = $("reasonCount");
+  const noResults = $("reasonNoResults");
+
+  const updateReasonCount = () => {
+    const count = document.querySelectorAll('input[name="reasonChoice"]:checked').length;
+    if (countLabel) countLabel.textContent = count ? `${count} motivo${count === 1 ? "" : "s"} seleccionado${count === 1 ? "" : "s"}` : "Ningún motivo seleccionado";
+  };
+
+  if (toggle && !toggle.dataset.bound) {
+    toggle.dataset.bound = "1";
+    toggle.addEventListener("click", () => {
+      const opening = dropdown.classList.contains("hidden");
+      dropdown.classList.toggle("hidden", !opening);
+      toggle.setAttribute("aria-expanded", String(opening));
+      if (opening) searchInput?.focus();
+    });
+  }
+
+  if (searchInput && !searchInput.dataset.bound) {
+    searchInput.dataset.bound = "1";
+    searchInput.addEventListener("input", () => {
+      const term = norm(searchInput.value);
+      let visible = 0;
+      container.querySelectorAll(".reason-check").forEach(label => {
+        const show = norm(label.textContent).includes(term);
+        label.classList.toggle("hidden", !show);
+        if (show) visible++;
+      });
+      noResults?.classList.toggle("hidden", visible > 0);
+    });
+  }
 
   const list = $("reasonList");
-  list.innerHTML = "";
+  if (list) list.innerHTML = "";
+
+  if (!motiveDocs.length) {
+    container.innerHTML = '<span class="optional">No hay motivos activos para este centro.</span>';
+    return;
+  }
 
   motiveDocs.forEach(d => {
-
     const data = d.data();
 
-    const o = document.createElement("option");
-    o.value = d.id;
-    o.textContent = data.nombre;
+    // Casilla real: el valor y el nombre se guardan en la constancia.
+    const label = document.createElement("label");
+    label.className = "reason-check";
 
-    sel.appendChild(o);
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.name = "reasonChoice";
+    input.value = d.id;
+    input.dataset.nombre = data.nombre || "";
 
-    list.appendChild(
-      managedRow(
-        data.nombre,
-        async () => {
-          await updateDoc(
-            doc(db, "motivos", d.id),
-            { activo: false }
-          );
+    const text = document.createElement("span");
+    text.textContent = data.nombre || "Motivo sin nombre";
 
+    label.append(input, text);
+    input.addEventListener("change", updateReasonCount);
+    container.appendChild(label);
+
+    if (list) {
+      list.appendChild(
+        managedRow(data.nombre, async () => {
+          await updateDoc(doc(db, "motivos", d.id), { activo: false });
           await loadMotives();
           toast("Motivo desactivado.");
-        }
-      )
-    );
-
+        })
+      );
+    }
   });
+  updateReasonCount();
+  if (searchInput) searchInput.value = "";
+  if (noResults) noResults.classList.add("hidden");
 }
 
 // AGREGAR MOTIVO: DISPONIBLE PARA TODOS LOS CENTROS ACTIVOS

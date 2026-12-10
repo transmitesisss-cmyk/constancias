@@ -59,7 +59,19 @@
           <div class="panel-title"><span class="step">02</span><div><b>Datos de la constancia</b><small>Los datos se guardarán con el centro que inició sesión.</small></div></div>
           <div class="form-grid">
             <div class="field"><label>Fecha *</label><input id="issueDate" type="date" required></div>
-            <div class="field full"><label>Motivos * <span class="optional">(puedes seleccionar varios)</span></label><div id="reasonOptions" class="reason-options"><span class="optional">Cargando motivos...</span></div></div>
+            <div class="field full"><label>Motivos * <span class="optional">(puedes seleccionar varios)</span></label>
+              <div class="reason-picker">
+                <button id="reasonToggle" class="reason-toggle" type="button" aria-expanded="false" aria-controls="reasonDropdown">
+                  <span><strong>Seleccionar motivos</strong><small id="reasonCount">Ningún motivo seleccionado</small></span>
+                  <span class="reason-chevron">▾</span>
+                </button>
+                <div id="reasonDropdown" class="reason-dropdown hidden">
+                  <input id="reasonSearch" class="reason-search" type="search" placeholder="Buscar motivo..." autocomplete="off">
+                  <div id="reasonOptions" class="reason-options"><span class="optional">Cargando motivos...</span></div>
+                  <div id="reasonNoResults" class="reason-no-results hidden">No se encontraron motivos.</div>
+                </div>
+              </div>
+            </div>
             <div class="field"><label>Hora de entrada *</label><input id="entryTime" type="time" required></div>
             <div class="field"><label>Hora de salida *</label><div class="inline-field"><input id="exitTime" type="time" required><button id="suggestExit" class="btn tiny secondary" type="button">Ahora +10 min</button></div></div>
             <div class="field"><label>Quién entregó *</label><select id="staffSelect"><option value="">Seleccionar personal...</option></select></div>
@@ -136,7 +148,8 @@
           </div>
         </div>
       </section>
-      <footer>ISSS · Atención al Usuario <span>Versión Beta 1 · GitHub Pages + Firebase · by: Marcenaro</span></footer>
+      <footer>ISSS · Atención al Usuario <span>Versión Beta 1 · GitHub Pages + Firebase</span></footer>
+    <div class="creator-signature"><span class="creator-mark">M</span><span><small>DESARROLLADO CON DEDICACIÓN POR</small><strong>by: MARCENARO</strong></span></div>
     </main>
   </div>
 
