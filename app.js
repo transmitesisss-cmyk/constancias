@@ -987,6 +987,198 @@ $("clearForm").addEventListener("click", () => clearForm());
 
 $("loadHistory").addEventListener("click", loadHistory);
 
+// ==========================================
+// REPORTE EXCEL MULTIMES
+// ==========================================
+
+const reportMonthNames = [
+  "Enero", "Febrero", "Marzo", "Abril",
+  "Mayo", "Junio", "Julio", "Agosto",
+  "Septiembre", "Octubre", "Noviembre", "Diciembre"
+];
+
+$("exportMonthlyReport").addEventListener("click", async () => {
+
+  const fromValue = $("reportMonthFrom").value;
+  const toValue = $("reportMonthTo").value;
+
+  if (!fromValue || !toValue) {
+    return toast("Selecciona el mes inicial y el mes final.");
+  }
+
+  if (!window.XLSX) {
+    return toast("No se pudo cargar el generador Excel.");
+  }
+
+  if (!centreId()) {
+    return toast("No se ha identificado el centro.");
+  }
+
+  const [fromYear, fromMonth] = fromValue.split("-").map(Number);
+  const [toYear, toMonth] = toValue.split("-").map(Number);
+
+  if (toYear * 12 + toMonth < fromYear * 12 + fromMonth) {
+    return toast("El mes final no puede ser anterior al inicial.");
+  }
+
+  const button = $("exportMonthlyReport");
+  const originalText = button.textContent;
+
+  button.disabled = true;
+  button.textContent = "Generando Excel...";
+
+  try {
+
+    // Obtener todas las constancias del centro.
+    // No utilizar el historial visual porque está limitado a 250.
+    const snap = await getDocs(
+      query(
+        collection(db, "constancias"),
+        where("centroId", "==", centreId())
+      )
+    );
+
+    const records = snap.docs.map(d => ({
+      id: d.id,
+      ...d.data()
+    }));
+
+    const wb = window.XLSX.utils.book_new();
+
+    const headers = [
+      "Fecha",
+      "Nombre completo",
+      "DUI / Afiliación",
+      "Empresa",
+      "Tipo de persona",
+      "Teléfono",
+      "Motivo",
+      "Hora de entrada",
+      "Hora de salida",
+      "Quién entregó",
+      "Observaciones",
+      "Centro",
+      "Correo del centro",
+      "Estado",
+      "ID de constancia"
+    ];
+
+    let total = 0;
+
+    for (
+      let y = fromYear, m = fromMonth;
+      y * 12 + m <= toYear * 12 + toMonth;
+    ) {
+
+      const ym = `${y}-${String(m).padStart(2, "0")}`;
+
+      const monthRows = records
+        .filter(r =>
+          typeof r.fecha === "string" &&
+          r.fecha.startsWith(ym)
+        )
+        .sort((a, b) =>
+          String(a.fecha).localeCompare(String(b.fecha)) ||
+          String(a.horaEntrada || "").localeCompare(
+            String(b.horaEntrada || "")
+          )
+        );
+
+      const data = monthRows.map(r => [
+        r.fecha || "",
+        r.nombre || "",
+        r.duiAfiliacion || "",
+        r.empresa || "",
+        r.tipoPersona || "",
+        r.telefono || "",
+        r.motivo || "",
+        r.horaEntrada || "",
+        r.horaSalida || "",
+        r.quienEntrego || "",
+        r.observaciones || "",
+        r.centroNombre || currentCentre.nombre || centreId(),
+        r.correoCentro || "",
+        r.estado || "",
+        r.id
+      ]);
+
+      const ws = window.XLSX.utils.aoa_to_sheet([
+        headers,
+        ...data
+      ]);
+
+      ws["!autofilter"] = {
+        ref: ws["!ref"] || "A1:O1"
+      };
+
+      ws["!freeze"] = {
+        xSplit: 0,
+        ySplit: 1
+      };
+
+      ws["!cols"] = [
+        { wch: 12 },
+        { wch: 30 },
+        { wch: 19 },
+        { wch: 30 },
+        { wch: 20 },
+        { wch: 16 },
+        { wch: 25 },
+        { wch: 16 },
+        { wch: 16 },
+        { wch: 25 },
+        { wch: 40 },
+        { wch: 28 },
+        { wch: 30 },
+        { wch: 14 },
+        { wch: 30 }
+      ];
+
+      const sheetName =
+        `${reportMonthNames[m - 1]} ${y}`.slice(0, 31);
+
+      window.XLSX.utils.book_append_sheet(
+        wb,
+        ws,
+        sheetName
+      );
+
+      total += monthRows.length;
+
+      m++;
+
+      if (m > 12) {
+        m = 1;
+        y++;
+      }
+    }
+
+    const filename =
+      `Reporte_Constancias_${fromValue}_a_${toValue}.xlsx`;
+
+    window.XLSX.writeFile(wb, filename);
+
+    toast(
+      `Excel generado: ${total} constancia(s) en ${wb.SheetNames.length} hoja(s).`
+    );
+
+  } catch (error) {
+
+    console.error("[REPORTE EXCEL]", error);
+
+    toast(
+      `No se pudo generar el Excel: ${error.code || ""} ${error.message || error}`
+    );
+
+  } finally {
+
+    button.disabled = false;
+    button.textContent = originalText;
+
+  }
+
+});
+
 async function loadHistory() {
 
   try {
