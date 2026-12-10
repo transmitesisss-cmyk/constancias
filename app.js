@@ -52,12 +52,23 @@ onAuthStateChanged(auth, async user => {
     }
 
     currentCentre = { id: centreSnap.id, ...centreSnap.data() };
-    console.info("[INICIO] Centro validado:", currentCentre);\n    console.info("[INICIO] Código de centro para consultas:", centreId());
+    console.info("[INICIO] Centro validado:", currentCentre);
+    console.info("[INICIO] Código de centro para consultas:", centreId());
 
     etapa = "Consultando permisos de usuario";
     const roleSnap = await getDoc(doc(db, "usuarios", user.uid));
-    isAdmin = roleSnap.exists() && roleSnap.data().rol === "admin" && roleSnap.data().activo === true;
-    console.info("[INICIO] Perfil:", { uid: user.uid, email, existeDocumentoUsuario: roleSnap.exists(), esAdmin: isAdmin });
+    const userRoleAdmin = roleSnap.exists()
+      && roleSnap.data().rol === "admin"
+      && roleSnap.data().activo === true;
+    // Para el centro HMQ actual, también se reconoce el rol admin guardado
+    // directamente en centros/{correo}. Esto evita exigir un segundo documento
+    // usuarios/{uid} para la cuenta institucional ya autorizada.
+    const centreRoleAdmin = currentCentre.rol === "admin";
+    isAdmin = userRoleAdmin || centreRoleAdmin;
+    console.info("[INICIO] Perfil:", {
+      uid: user.uid, email, existeDocumentoUsuario: roleSnap.exists(),
+      adminPorUsuario: userRoleAdmin, adminPorCentro: centreRoleAdmin, esAdmin: isAdmin
+    });
 
     $("loginView").classList.add("hidden");
     $("appView").classList.remove("hidden");
@@ -65,10 +76,14 @@ onAuthStateChanged(auth, async user => {
     $("userName").textContent = user.displayName || "Usuario";
     $("userEmail").textContent = user.email || "";
     $("userInitial").textContent = (user.displayName || user.email || "U").charAt(0).toUpperCase();
-    $("adminBadge").textContent = isAdmin ? "Administrador autorizado" : "Solo consulta y registro";
+    $("adminBadge").textContent = isAdmin ? "Administrador autorizado" : "Gestión colaborativa";
     $("adminBadge").className = `pill ${isAdmin ? "blue" : "amber"}`;
-    $("view-admin").querySelector(".notice").classList.toggle("hidden", isAdmin);
-    $("mainNav").querySelector('[data-view="admin"]').classList.toggle("hidden", !isAdmin);
+    $("view-admin").querySelector(".notice").textContent = isAdmin
+      ? "Puedes administrar los catálogos. Los usuarios normales también pueden agregar motivos y personal; solo administración puede desactivarlos."
+      : "Puedes agregar motivos y personal para este centro. La desactivación de registros está reservada a administración.";
+    // El apartado está disponible para todos: cualquier usuario puede agregar
+    // motivos y responsables de entrega, tal como se solicitó.
+    $("mainNav").querySelector('[data-view="admin"]').classList.remove("hidden");
     $("issueDate").value = today();
     suggestExit();
 
@@ -119,42 +134,61 @@ $("suggestExit").addEventListener("click", suggestExit);
 $("entryTime").value = "";
 
 async function loadMotives() {
-  const qy = query(collection(db, "motivos"), where("activo", "==", true), orderBy("nombre"));
+  // Ordenamos en el navegador para evitar índices compuestos innecesarios.
+  const qy = query(collection(db, "motivos"), where("activo", "==", true));
   const snap = await getDocs(qy);
   const sel = $("reasonSelect"); sel.innerHTML = '<option value="">Seleccionar motivo...</option>';
-  snap.forEach(d => { const o = document.createElement("option"); o.value = d.id; o.textContent = d.data().nombre; sel.appendChild(o); });
+  const docs = snap.docs.slice().sort((a,b) => (a.data().nombre || "").localeCompare(b.data().nombre || "", "es"));
+  docs.forEach(d => { const o = document.createElement("option"); o.value = d.id; o.textContent = d.data().nombre; sel.appendChild(o); });
   const list = $("reasonList"); list.innerHTML = "";
-  snap.forEach(d => list.appendChild(managedRow(d.data().nombre, () => deleteDoc(doc(db, "motivos", d.id)).then(loadMotives))));
+  docs.forEach(d => list.appendChild(managedRow(d.data().nombre, async () => {
+    if (!isAdmin) return toast("Solo administración puede desactivar motivos.");
+    await updateDoc(doc(db, "motivos", d.id), {activo:false, desactivadoPor:currentUser.uid, desactivadoEn:serverTimestamp()});
+    await loadMotives();
+  }, isAdmin)));
 }
 async function loadStaff() {
-  const qy = query(collection(db, "personal"), where("centroId", "==", centreId()), where("activo", "==", true), orderBy("nombre"));
+  const qy = query(collection(db, "personal"), where("centroId", "==", centreId()), where("activo", "==", true));
   const snap = await getDocs(qy);
   const sel = $("staffSelect"); sel.innerHTML = '<option value="">Seleccionar personal...</option>';
   const list = $("staffList"); list.innerHTML = "";
-  snap.forEach(d => {
+  const docs = snap.docs.slice().sort((a,b) => (a.data().nombre || "").localeCompare(b.data().nombre || "", "es"));
+  docs.forEach(d => {
     const o = document.createElement("option"); o.value = d.id; o.textContent = d.data().nombre; sel.appendChild(o);
-    list.appendChild(managedRow(d.data().nombre, () => deleteDoc(doc(db, "personal", d.id)).then(loadStaff)));
+    list.appendChild(managedRow(d.data().nombre, async () => {
+      if (!isAdmin) return toast("Solo administración puede desactivar personal.");
+      await updateDoc(doc(db, "personal", d.id), {activo:false, desactivadoPor:currentUser.uid, desactivadoEn:serverTimestamp()});
+      await loadStaff();
+    }, isAdmin));
   });
 }
-function managedRow(name, remove) {
+function managedRow(name, remove, canRemove = false) {
   const div = document.createElement("div"); div.className = "managed-item";
   const span = document.createElement("span"); span.textContent = name;
-  const btn = document.createElement("button"); btn.textContent = "Desactivar"; btn.onclick = remove;
-  div.append(span, btn); return div;
+  div.append(span);
+  if (canRemove) {
+    const btn = document.createElement("button"); btn.textContent = "Desactivar"; btn.onclick = remove;
+    div.append(btn);
+  }
+  return div;
 }
 $("addReason").addEventListener("click", async () => {
   try {
-    if (!isAdmin) return toast("Sin permisos.");
     const nombre = $("newReason").value.trim(); if (!nombre) return;
-    await addDoc(collection(db, "motivos"), {nombre, activo:true, creadoPor:currentUser.uid, creadoEn:serverTimestamp()});
+    await addDoc(collection(db, "motivos"), {
+      nombre, activo:true, creadoPor:currentUser.uid, creadoPorCorreo:currentUser.email || "",
+      centroOrigen:centreId(), creadoEn:serverTimestamp()
+    });
     $("newReason").value = ""; await loadMotives(); toast("Motivo agregado.");
   } catch (e) { console.error("[ADMIN] Agregar motivo:", e); toast(`No se pudo agregar: ${e.code || ""} ${e.message}`); }
 });
 $("addStaff").addEventListener("click", async () => {
   try {
-    if (!isAdmin) return toast("Sin permisos.");
     const nombre = $("newStaff").value.trim(); if (!nombre) return;
-    await addDoc(collection(db, "personal"), {nombre, centroId:centreId(), activo:true, creadoEn:serverTimestamp()});
+    await addDoc(collection(db, "personal"), {
+      nombre, centroId:centreId(), activo:true, creadoPor:currentUser.uid,
+      creadoPorCorreo:currentUser.email || "", creadoEn:serverTimestamp()
+    });
     $("newStaff").value = ""; await loadStaff(); toast("Personal agregado.");
   } catch (e) { console.error("[ADMIN] Agregar personal:", e); toast(`No se pudo agregar: ${e.code || ""} ${e.message}`); }
 });

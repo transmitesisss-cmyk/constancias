@@ -1,9 +1,26 @@
-ISSS Atención al Usuario — corrección de centroId
+ISSS Atención al Usuario — actualización de administración y catálogos
 
-La corrección evita usar el correo del centro como centroId.
-El documento de Firestore centros/{correo} tiene:
-- ID del documento: correo del centro
-- Campo centroId: código estable, por ejemplo HMQ
+CAMBIOS
+- La cuenta del centro HMQ se reconoce como administradora si centros/{correo}.rol == "admin" y activo == true.
+- El apartado Administración queda visible para todos los usuarios autenticados del centro.
+- Usuarios normales pueden agregar motivos (catálogo compartido) y personal que entrega (propio del centro).
+- Solo administración puede desactivar motivos y personal.
+- Se guarda quién creó cada motivo y cada responsable.
+- Las consultas de motivos y personal se ordenan en el navegador para evitar índices compuestos innecesarios.
+- Se mantiene la base compartida de personas y el registro de constancias por centro.
 
-La app ahora usa el campo centroId para filtrar y guardar personal/constancias.
-Sube el contenido de esta carpeta al repositorio, reemplazando los archivos existentes.
+PASOS PARA PUBLICAR
+1. Descomprime este ZIP.
+2. Sube/reemplaza todos los archivos en la raíz del repositorio GitHub (index.html, carpetas css, js, assets, firestore.rules y README).
+3. En Firebase Console > Firestore Database > Reglas, pega el contenido completo de firestore.rules y pulsa Publicar.
+4. Espera a que GitHub Pages termine el despliegue.
+5. Abre la web y realiza una recarga forzada con Ctrl + F5.
+
+IMPORTANTE
+- En Firestore > centros > hospitalhmqiss@gmail.com debe existir:
+  activo: true
+  centroId: "HMQ"
+  rol: "admin"
+- La regla de administración por centro se ha habilitado para esta cuenta institucional actual.
+- No se crean otros centros ni se borran documentos existentes.
+- El teléfono y las observaciones siguen siendo opcionales; los demás campos del formulario son obligatorios.
