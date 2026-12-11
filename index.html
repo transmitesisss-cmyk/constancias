@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#123d70">
   <title>ISSS · Atención al Usuario</title>
-  <link rel="stylesheet" href="./styles.css?v=20261210-15">
+  <link rel="stylesheet" href="./styles.css?v=20261210-16">
 
 <style id="reason-picker-hotfix">
 /* Selector de motivos: estilos críticos embebidos para evitar caché de GitHub Pages */
@@ -56,6 +56,7 @@
 @media(prefers-reduced-motion:reduce){.auth-spinner{animation-duration:1.8s}#authLoading,.auth-loading-card{transition:none;animation:none}}
 </style>
 
+<style id="auth-view-guard">#appView.hidden{display:none!important}#loginView.hidden{display:none!important}</style>
 </head>
 <body>
   <div id="authLoading" role="status" aria-live="polite">
@@ -75,10 +76,19 @@
       const card = loader?.querySelector(".auth-loading-card");
       const text = document.getElementById("authLoadingText");
       if (loader && !loader.classList.contains("done")) {
+        const app = document.getElementById("appView");
+        const login = document.getElementById("loginView");
+
+        // Si Firebase ya autenticó y la aplicación se mostró, nunca
+        // volver a superponer la pantalla de acceso sobre el sistema.
+        if (app && !app.classList.contains("hidden")) {
+          loader.classList.add("done");
+          return;
+        }
+
         if (card) card.classList.add("error");
         if (text) text.textContent = "La verificación está tardando más de lo esperado. Comprueba tu conexión y vuelve a intentarlo.";
         loader.classList.add("done");
-        const login = document.getElementById("loginView");
         if (login) login.classList.remove("hidden");
       }
     }, 15000);
@@ -264,6 +274,6 @@
     </div>
   </div>
   <div id="toast" class="toast hidden"></div>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script> <script type="module" src="./app.js?v=20261210-15"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script> <script type="module" src="./app.js?v=20261210-16"></script>
 </body>
 </html>
