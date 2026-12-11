@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#123d70">
   <title>ISSS · Atención al Usuario</title>
-  <link rel="stylesheet" href="./styles.css?v=20261210-13">
+  <link rel="stylesheet" href="./styles.css?v=20261210-14">
 
 <style id="reason-picker-hotfix">
 /* Selector de motivos: estilos críticos embebidos para evitar caché de GitHub Pages */
@@ -33,6 +33,15 @@
 @media(max-width:650px){.reason-options{grid-template-columns:1fr!important;max-height:260px!important}.creator-signature{padding:13px 16px!important}.creator-signature strong{font-size:18px!important}}
 </style>
 
+<style id="companion-fields-style">
+.companion-panel{margin-top:18px;padding:16px;border:1px solid #dce7f2;border-radius:14px;background:linear-gradient(135deg,#f7fbff,#fff);transition:box-shadow .2s,border-color .2s}
+.companion-panel:has(#isCompanion:checked){border-color:#82b4df;box-shadow:0 8px 22px rgba(23,85,139,.09)}
+.companion-check{display:flex;align-items:flex-start;gap:12px;cursor:pointer}
+.companion-check input{width:19px;height:19px;margin-top:2px;accent-color:#1769aa;flex:0 0 auto}
+.companion-check b{display:block;color:#123d70}.companion-check small{display:block;margin-top:4px;color:#68788b}
+.companion-fields{margin-top:16px;padding-top:15px;border-top:1px solid #dce7f2;animation:companionReveal .22s ease-out}
+@keyframes companionReveal{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+</style>
 </head>
 <body>
   <div id="loginView" class="login-screen">
@@ -79,6 +88,17 @@
             <div class="field"><label>Empresa *</label><input id="personCompany" required placeholder="Empresa o institución"></div>
             <div class="field"><label>Tipo de persona *</label><select id="personType"><option value="">Seleccionar...</option><option>Paciente</option><option>Acompañante</option><option>Otro</option></select></div>
             <div class="field"><label>Teléfono <span class="optional">(opcional)</span></label><input id="personPhone" placeholder="Número de teléfono"></div>
+          </div>
+          <div class="companion-panel">
+            <label class="companion-check" for="isCompanion">
+              <input id="isCompanion" type="checkbox">
+              <span><b>¿Es acompañante?</b><small>Marca esta casilla si la persona viene acompañando a un paciente.</small></span>
+            </label>
+            <div id="companionFields" class="form-grid companion-fields hidden">
+              <div class="field"><label for="patientRelationship">Parentesco con el paciente *</label><input id="patientRelationship" placeholder="Ej. madre, hijo, esposo"></div>
+              <div class="field"><label for="patientName">Nombre del paciente *</label><input id="patientName" placeholder="Nombre completo del paciente"></div>
+              <div class="field"><label for="patientDui">DUI del paciente *</label><input id="patientDui" placeholder="DUI del paciente"></div>
+            </div>
           </div>
         </div>
 
@@ -204,6 +224,6 @@
     </div>
   </div>
   <div id="toast" class="toast hidden"></div>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script> <script type="module" src="./app.js?v=20261210-13"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script> <script type="module" src="./app.js?v=20261210-14"></script>
 </body>
 </html>

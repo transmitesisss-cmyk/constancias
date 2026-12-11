@@ -1,4 +1,4 @@
-// RELEASE 20261210-8 — stable queries, central people directory create/edit, import support.
+// RELEASE 20261210-9 — companion patient details — stable queries, central people directory create/edit, import support.
 
 import { auth, db, googleProvider } from "./firebase.js";
 
@@ -777,6 +777,16 @@ function managedRow(name, remove) {
 // BÚSQUEDA DE PERSONAS
 // ==========================================
 
+$("isCompanion").addEventListener("change", () => {
+  const enabled = $("isCompanion").checked;
+  $("companionFields").classList.toggle("hidden", !enabled);
+  ["patientRelationship", "patientName", "patientDui"].forEach(id => {
+    const field = $(id);
+    field.required = enabled;
+    if (!enabled) field.value = "";
+  });
+});
+
 $("searchPerson").addEventListener("click", searchPerson);
 
 $("personId").addEventListener("keydown", e => {
@@ -864,6 +874,11 @@ function readForm() {
 
     telefono: $("personPhone").value.trim(),
 
+    esAcompanante: $("isCompanion").checked,
+    parentescoPaciente: $("isCompanion").checked ? $("patientRelationship").value.trim() : "",
+    nombrePaciente: $("isCompanion").checked ? $("patientName").value.trim() : "",
+    duiPaciente: $("isCompanion").checked ? $("patientDui").value.trim() : "",
+
     fecha: $("issueDate").value,
 
     horaEntrada: readTimeControl("entryTime"),
@@ -901,6 +916,10 @@ function readForm() {
 
   if (required.some(k => !v[k])) {
     throw new Error("Completa todos los campos obligatorios.");
+  }
+
+  if (v.esAcompanante && (!v.parentescoPaciente || !v.nombrePaciente || !v.duiPaciente)) {
+    throw new Error("Completa parentesco, nombre y DUI del paciente.");
   }
 
   if (!v.motivosSeleccionados.length) {
@@ -1109,6 +1128,12 @@ function clearForm(clearMsg = true) {
   ].forEach(id => $(id).value = "");
 
   $("personType").value = "";
+  $("isCompanion").checked = false;
+  $("companionFields").classList.add("hidden");
+  ["patientRelationship", "patientName", "patientDui"].forEach(id => {
+    $(id).value = "";
+    $(id).required = false;
+  });
   updateTimeAmPm("entryTime");
   document.querySelectorAll('input[name="reasonChoice"]').forEach(el => el.checked = false);
   $("staffSelect").value = "";
@@ -1198,6 +1223,10 @@ $("exportMonthlyReport").addEventListener("click", async () => {
       "Empresa",
       "Tipo de persona",
       "Teléfono",
+      "¿Es acompañante?",
+      "Parentesco con el paciente",
+      "Nombre del paciente",
+      "DUI del paciente",
       "Motivo",
       "Hora de entrada",
       "Hora de salida",
@@ -1237,6 +1266,10 @@ $("exportMonthlyReport").addEventListener("click", async () => {
         r.empresa || "",
         r.tipoPersona || "",
         r.telefono || "",
+        r.esAcompanante ? "Sí" : "No",
+        r.parentescoPaciente || "",
+        r.nombrePaciente || "",
+        r.duiPaciente || "",
         r.motivo || "",
         displayTime12(r.horaEntrada),
         displayTime12(r.horaSalida),
@@ -1269,6 +1302,10 @@ $("exportMonthlyReport").addEventListener("click", async () => {
         { wch: 30 },
         { wch: 20 },
         { wch: 16 },
+        { wch: 16 },
+        { wch: 24 },
+        { wch: 30 },
+        { wch: 19 },
         { wch: 25 },
         { wch: 16 },
         { wch: 16 },
@@ -1348,7 +1385,7 @@ async function loadHistory() {
       (!$("historyDate").value ||
         d.fecha === $("historyDate").value) &&
       (!term ||
-        [d.nombre, d.duiAfiliacion, d.motivo]
+        [d.nombre, d.duiAfiliacion, d.motivo, d.nombrePaciente, d.duiPaciente, d.parentescoPaciente]
           .some(x => norm(x).includes(term)))
     )
     .sort((a, b) => {
@@ -1364,7 +1401,7 @@ async function loadHistory() {
             <td>${esc(d.fecha)}</td>
             <td>${esc(d.nombre)}</td>
             <td>${esc(d.duiAfiliacion)}</td>
-            <td>${esc(d.motivo)}</td>
+            <td>${esc(d.motivo)}${d.esAcompanante ? `<br><small>Acompañante de: ${esc(d.nombrePaciente || "")} · DUI: ${esc(d.duiPaciente || "")}</small>` : ""}</td>
             <td>
               ${esc(displayTime12(d.horaEntrada))} – ${esc(displayTime12(d.horaSalida))}
             </td>
@@ -1559,6 +1596,13 @@ function printRecord(d) {
         se presentó por el siguiente motivo:
         <b>${esc(d.motivo)}</b>.
       </p>
+
+      ${d.esAcompanante ? `
+      <p><b>Datos del paciente:</b><br>
+        Parentesco: ${esc(d.parentescoPaciente || "")}<br>
+        Nombre del paciente: ${esc(d.nombrePaciente || "")}<br>
+        DUI del paciente: ${esc(d.duiPaciente || "")}
+      </p>` : ""}
 
       <p>
         Fecha: ${esc(d.fecha)}<br>
