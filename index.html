@@ -179,13 +179,19 @@
               <small id="entryTimeAmPm" class="time-format-hint">Escribe la hora y selecciona AM o PM.</small>
             </div>
             <div class="field">
-              <label>Hora de salida *</label>
+              <label>Hora de salida <span class="optional">(opcional)</span></label>
               <div class="time-entry-control">
-                <input id="exitTime" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="05:45" aria-label="Hora de salida" required>
-                <select id="exitPeriod" aria-label="Periodo de hora de salida"><option value="AM">AM</option><option value="PM" selected>PM</option></select>
+                <input id="exitTime" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="HH:MM" aria-label="Hora de salida">
+                <select id="exitPeriod" aria-label="Periodo de hora de salida"><option value="AM">AM</option><option value="PM">PM</option></select>
                 <span class="time-clock-icon" aria-hidden="true">◷</span>
               </div>
-              <div class="time-exit-actions"><small id="exitTimeAmPm" class="time-format-hint">Escribe la hora y selecciona AM o PM.</small><button id="suggestExit" class="btn tiny secondary" type="button">Ahora +10 min</button></div>
+              <div class="time-exit-actions">
+                <small id="exitTimeAmPm" class="time-format-hint">Puedes escribir la hora o usar los botones.</small>
+                <div class="time-exit-buttons">
+                  <button id="updateExitNow" class="btn tiny secondary" type="button">Actualizar</button>
+                  <button id="suggestExit" class="btn tiny secondary" type="button">+10 minutos</button>
+                </div>
+              </div>
             </div>
             <div class="field"><label>Quién entregó *</label><select id="staffSelect"><option value="">Seleccionar personal...</option></select></div>
             <div class="field full"><label>Observaciones <span class="optional">(opcional)</span></label><textarea id="observations" rows="3" placeholder="Observaciones adicionales"></textarea></div>
@@ -274,6 +280,6 @@
     </div>
   </div>
   <div id="toast" class="toast hidden"></div>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script> <script type="module" src="./app.js?v=20261210-17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script> <script type="module" src="./app.js?v=20261211-22"></script>
 </body>
 </html>

@@ -246,3 +246,7 @@ footer{font-size:11px;color:#71849a}
 .managed-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .managed-item{display:flex;align-items:center;justify-content:space-between;gap:10px}
 @media(max-width:560px){.managed-actions{gap:4px}.managed-actions .btn{padding:6px 8px;font-size:11px}}
+
+.time-exit-buttons{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.time-exit-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+@media(max-width:560px){.time-exit-actions{align-items:flex-start;flex-direction:column}.time-exit-buttons{width:100%}}

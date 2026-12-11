@@ -390,6 +390,10 @@ function setTimeControl(id, date) {
   updateTimeAmPm(id);
 }
 
+function updateExitNow() {
+  setTimeControl("exitTime", new Date());
+}
+
 function suggestExit() {
   setTimeControl("exitTime", new Date(Date.now() + 10 * 60000));
 }
@@ -413,8 +417,11 @@ function suggestExit() {
 });
 
 $("suggestExit").addEventListener("click", suggestExit);
+$("updateExitNow").addEventListener("click", updateExitNow);
 $("entryTime").value = "";
+$("exitTime").value = "";
 updateTimeAmPm("entryTime");
+updateTimeAmPm("exitTime");
 
 // ==========================================
 
@@ -952,7 +959,6 @@ function readForm() {
     "tipoPersona",
     "fecha",
     "horaEntrada",
-    "horaSalida",
     "quienEntregoId"
   ];
 
@@ -1181,8 +1187,8 @@ function clearForm(clearMsg = true) {
   $("staffSelect").value = "";
 
   $("issueDate").value = today();
-
-  suggestExit();
+  $("exitTime").value = "";
+  updateTimeAmPm("exitTime");
 
   foundPerson = null;
 
