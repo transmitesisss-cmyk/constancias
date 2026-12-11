@@ -279,7 +279,8 @@ onAuthStateChanged(auth, async user => {
       toast("Error cargando personal. Revisa la consola.");
     }
 
-    console.info("[INICIO] Acceso completado.");\n    processConstanciaQueue();
+    console.info("[INICIO] Acceso completado.");
+    processConstanciaQueue();
     finishAuthLoading();
 
   } catch (e) {
