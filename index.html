@@ -51,7 +51,7 @@
 .auth-loading-logo{width:72px;height:72px;margin:0 auto 18px;display:grid;place-items:center;border-radius:19px;background:#102f52;color:#fff;font-size:24px;font-weight:900;letter-spacing:1px}
 .auth-spinner{width:38px;height:38px;margin:24px auto 14px;border:4px solid #e3edf7;border-top-color:#2474b9;border-radius:50%;animation:authSpin .8s linear infinite}
 .auth-loading-title{margin:0;color:#17324f;font-size:20px;font-weight:800}
-.auth-loading-text{margin:9px 0 0;color:#71839a;font-size:13px}
+.auth-loading-text{margin:9px 0 0;color:#71839a;font-size:13px}.auth-loading-retry{display:none;margin:18px auto 0;padding:10px 18px;border:0;border-radius:10px;background:#1769aa;color:#fff;font-weight:700;cursor:pointer}.auth-loading-card.error .auth-spinner{display:none}.auth-loading-card.error .auth-loading-retry{display:inline-block}
 @keyframes authSpin{to{transform:rotate(360deg)}}@keyframes authCardIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(prefers-reduced-motion:reduce){.auth-spinner{animation-duration:1.8s}#authLoading,.auth-loading-card{transition:none;animation:none}}
 </style>
@@ -63,9 +63,26 @@
       <div class="auth-loading-logo">ISSS</div>
       <h2 class="auth-loading-title">Atención al Usuario</h2>
       <div class="auth-spinner" aria-hidden="true"></div>
-      <p class="auth-loading-text">Verificando tu sesión segura...</p>
+      <p id="authLoadingText" class="auth-loading-text">Verificando tu sesión segura...</p>
+      <button class="auth-loading-retry" type="button" onclick="location.reload()">Reintentar</button>
     </div>
   </div>
+  <script>
+    // Respaldo independiente del módulo Firebase: evita una pantalla infinita
+    // si el módulo no carga o una consulta de autenticación queda pendiente.
+    window.authLoaderTimer = setTimeout(() => {
+      const loader = document.getElementById("authLoading");
+      const card = loader?.querySelector(".auth-loading-card");
+      const text = document.getElementById("authLoadingText");
+      if (loader && !loader.classList.contains("done")) {
+        if (card) card.classList.add("error");
+        if (text) text.textContent = "La verificación está tardando más de lo esperado. Comprueba tu conexión y vuelve a intentarlo.";
+        loader.classList.add("done");
+        const login = document.getElementById("loginView");
+        if (login) login.classList.remove("hidden");
+      }
+    }, 15000);
+  </script>
 
   <div id="loginView" class="login-screen">
     <div class="login-card">

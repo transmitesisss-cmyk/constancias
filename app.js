@@ -29,6 +29,7 @@ import {
 const $ = id => document.getElementById(id);
 
 function finishAuthLoading() {
+  if (window.authLoaderTimer) clearTimeout(window.authLoaderTimer);
   const loader = $("authLoading");
   if (loader) loader.classList.add("done");
 }
@@ -281,14 +282,14 @@ onAuthStateChanged(auth, async user => {
       uid: user.uid
     });
 
-    await signOut(auth);
-
+    finishAuthLoading();
     msg(
       "loginMessage",
       `Error en "${etapa}": ${e.code || ""} - ${e.message}`,
       "error"
     );
-    finishAuthLoading();
+    // No bloquear la interfaz esperando el cierre remoto de sesión.
+    signOut(auth).catch(err => console.warn("[INICIO] No se pudo cerrar sesión automáticamente:", err));
   }
 });
 
