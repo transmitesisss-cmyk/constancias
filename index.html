@@ -136,7 +136,7 @@
           <div class="form-grid">
             <div class="field"><label>Nombre completo *</label><input id="personName" required placeholder="Nombre completo"></div>
             <div class="field"><label>Empresa *</label><input id="personCompany" required placeholder="Empresa o institución"></div>
-            <div class="field"><label>Tipo de persona <span class="optional">(opcional)</span></label><select id="personType"><option value="">Seleccionar...</option><option>Paciente</option><option>Acompañante</option><option>Otro</option></select></div>
+            <div class="field"><label>Tipo de persona *</label><select id="personType"><option value="">Seleccionar...</option><option>Paciente</option><option>Acompañante</option><option>Otro</option></select></div>
             <div class="field"><label>Teléfono <span class="optional">(opcional)</span></label><input id="personPhone" placeholder="Número de teléfono"></div>
           </div>
           <div class="companion-panel">
@@ -273,19 +273,7 @@
       <div class="modal-actions"><button id="cancelDuplicate" class="btn ghost">Revisar registro</button><button id="continueDuplicate" class="btn primary">Continuar con nueva constancia</button></div>
     </div>
   </div>
-  <div id="savedModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="savedTitle">
-    <div class="modal-card saved-card">
-      <div class="saved-mark">✓</div>
-      <h3 id="savedTitle">¡Constancia guardada!</h3>
-      <p id="savedSummary">El registro se confirmó correctamente en Firebase.</p>
-      <p class="saved-note">Puedes continuar registrando otra constancia. No necesitas volver a iniciar sesión.</p>
-      <div class="modal-actions">
-        <button id="savedGoHistory" class="btn ghost" type="button">Ver historial</button>
-        <button id="savedNew" class="btn primary" type="button">Registrar otra constancia</button>
-      </div>
-    </div>
-  </div>
   <div id="toast" class="toast hidden"></div>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script> <script type="module" src="./app.js?v=20261210-18"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script> <script type="module" src="./app.js?v=20261210-16"></script>
 </body>
 </html>

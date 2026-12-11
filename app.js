@@ -1,4 +1,4 @@
-// RELEASE 20261210-10 — faster atomic save — companion patient details — stable queries, central people directory create/edit, import support.
+// RELEASE 20261210-9 — companion patient details — stable queries, central people directory create/edit, import support.
 
 import { auth, db, googleProvider } from "./firebase.js";
 
@@ -15,7 +15,6 @@ import {
   getDocs,
   setDoc,
   addDoc,
-  writeBatch,
   updateDoc,
   deleteDoc,
   query,
@@ -40,11 +39,6 @@ let currentCentre = null;
 let isAdmin = false;
 let foundPerson = null;
 let pendingDuplicate = null;
-let savingConstancia = false;
-let constanciaQueueRunning = false;
-let constanciaQueue = [];
-let constanciaQueueStorageKey = "";
-
 
 const today = () => {
   const d = new Date();
@@ -167,10 +161,6 @@ onAuthStateChanged(auth, async user => {
       ...centreSnap.data()
     };
 
-    constanciaQueueStorageKey = `isss_constancias_queue_${currentCentre.centroId || currentCentre.id}`;
-    loadConstanciaQueue();
-    renderConstanciaQueue();
-
     console.info("[INICIO] Centro validado:", currentCentre);
 
     // ======================================
@@ -280,7 +270,6 @@ onAuthStateChanged(auth, async user => {
     }
 
     console.info("[INICIO] Acceso completado.");
-    processConstanciaQueue();
     finishAuthLoading();
 
   } catch (e) {
@@ -898,7 +887,7 @@ function readForm() {
 
     empresa: $("personCompany").value.trim(),
 
-    tipoPersona: $("personType").value || "No especificado",
+    tipoPersona: $("personType").value,
 
     telefono: $("personPhone").value.trim(),
 
@@ -961,47 +950,83 @@ function readForm() {
   return v;
 }
 
-$("saveConstancia").addEventListener("click", () => {
-  if (savingConstancia) return;
+$("saveConstancia").addEventListener("click", async () => {
+
   try {
+
     if (!currentUser || !currentCentre) {
       throw new Error("Sesión o centro no identificado.");
     }
+
     const v = readForm();
+
     const pkey = idKey(v.duiAfiliacion);
-    if (!pkey) throw new Error("DUI o afiliación inválido.");
 
-    // La cola se guarda primero en el navegador. El formulario queda libre
-    // inmediatamente; la sincronización con Firebase continúa en segundo plano.
-    const item = {
-      queueId: `${Date.now()}_${Math.random().toString(36).slice(2,10)}`,
-      firestoreId: doc(collection(db, "constancias")).id,
-      v,
-      pkey,
-      foundPerson: !!foundPerson,
-      centreId: centreId(),
-      centreName: currentCentre.nombre,
-      centreEmail: currentUser.email,
-      userId: currentUser.uid,
-      status: "pending",
-      createdAt: new Date().toISOString(),
-      error: ""
-    };
+    if (!pkey) {
+      throw new Error("DUI o afiliación inválido.");
+    }
 
-    const nextQueue = [...constanciaQueue, item];
-    localStorage.setItem(constanciaQueueStorageKey, JSON.stringify(nextQueue));
-    const previous = constanciaQueue;
-    constanciaQueue = nextQueue;
-    renderConstanciaQueue();
+    await setDoc(
+      doc(db, "personas", pkey),
+      {
 
-    clearForm();
-    toast("Constancia añadida a la cola. Puedes registrar la siguiente.");
-    msg("saveMessage", "Registro recibido. Se enviará a Firebase en segundo plano.", "success");
-    processConstanciaQueue();
+        duiAfiliacion: v.duiAfiliacion,
+        nombre: v.nombre,
+        empresa: v.empresa,
+        tipoPersona: v.tipoPersona,
+        telefono: v.telefono,
+
+        activo: true,
+
+        actualizadoEn: serverTimestamp(),
+
+        ...(foundPerson
+          ? {}
+          : {
+              creadoEn: serverTimestamp(),
+              creadoPor: currentUser.uid
+            })
+
+      },
+      { merge: true }
+    );
+
+    const duplicateQ = query(
+      collection(db, "constancias"),
+      where("centroId", "==", centreId())
+    );
+    const duplicateSnap = await getDocs(duplicateQ);
+    const duplicateDocs = duplicateSnap.docs
+      .filter(d => d.data().personaKey === pkey && d.data().fecha === v.fecha)
+      .sort((a, b) => (b.data().creadoEn?.toMillis?.() || 0) - (a.data().creadoEn?.toMillis?.() || 0));
+
+    if (!pendingDuplicate && duplicateDocs.length > 0) {
+
+      pendingDuplicate = {
+        v,
+        pkey,
+        personId: pkey,
+        duplicates: duplicateDocs.map(d => ({
+          id: d.id,
+          ...d.data()
+        }))
+      };
+
+      showDuplicate(pendingDuplicate);
+
+      return;
+    }
+
+    await writeConstancia(v, pkey);
+
   } catch (e) {
-    console.error("[COLA] No se pudo encolar:", e);
-    msg("saveMessage", `No se pudo preparar el registro: ${e.message || e}`, "error");
+
+    console.error("[CONSTANCIAS] Guardar:", e);
+
+    msg("saveMessage", e.message, "error");
+
   }
+
 });
 
 // ==========================================
@@ -1042,153 +1067,71 @@ $("cancelDuplicate").addEventListener("click", () => {
 
 });
 
+$("continueDuplicate").addEventListener("click", async () => {
+
+  if (!pendingDuplicate) return;
+
+  const p = pendingDuplicate;
+
+  pendingDuplicate = null;
+
+  $("duplicateModal").classList.add("hidden");
+
+  try {
+
+    await writeConstancia(p.v, p.pkey);
+
+  } catch (e) {
+
+    console.error("[CONSTANCIAS] Continuar duplicado:", e);
+
+    msg("saveMessage", e.message, "error");
+
+  }
+
+});
+
 // ==========================================
 // GUARDAR CONSTANCIA
 // ==========================================
 
-function loadConstanciaQueue() {
-  try {
-    const raw = localStorage.getItem(constanciaQueueStorageKey) || "[]";
-    const parsed = JSON.parse(raw);
-    constanciaQueue = Array.isArray(parsed) ? parsed : [];
-  } catch (e) {
-    console.error("[COLA] No se pudo leer la cola local:", e);
-    constanciaQueue = [];
-  }
-}
+async function writeConstancia(v, pkey) {
 
-function persistConstanciaQueue() {
-  try {
-    localStorage.setItem(constanciaQueueStorageKey, JSON.stringify(constanciaQueue));
-    return true;
-  } catch (e) {
-    console.error("[COLA] No se pudo guardar la cola:", e);
-    msg("saveMessage", "El navegador no pudo guardar la cola local. Libera espacio o revisa el almacenamiento.", "error");
-    return false;
-  }
-}
+  await addDoc(collection(db, "constancias"), {
 
-function renderConstanciaQueue() {
-  const panel = $("syncQueuePanel");
-  if (!panel) return;
-  const pending = constanciaQueue.filter(x => x.status === "pending" || x.status === "sending" || x.status === "error").length;
-  const done = constanciaQueue.filter(x => x.status === "done").length;
-  const errors = constanciaQueue.filter(x => x.status === "error").length;
-  const conflicts = constanciaQueue.filter(x => x.status === "duplicate").length;
-  const total = constanciaQueue.length;
-  panel.classList.toggle("hidden", total === 0);
-  $("syncQueueCount").textContent = `${pending} pendientes · ${done} sincronizadas`;
-  $("syncQueueProgress").style.width = total ? `${Math.round(done / total * 100)}%` : "0%";
-  let status = constanciaQueueRunning ? "Enviando registros a Firebase en segundo plano…" : "La cola está guardada en este navegador.";
-  if (!navigator.onLine) status = "Sin conexión. Los registros quedan guardados aquí hasta recuperar internet.";
-  if (errors) status = `${errors} registro(s) necesitan reintento.`;
-  if (conflicts) status = `${conflicts} posible(s) duplicado(s): revisa el historial antes de volver a registrarlos.`;
-  if (!pending && !errors && !conflicts && done) status = "Todos los registros de la cola están sincronizados.";
-  $("syncQueueStatus").textContent = status;
-  $("syncQueueRetry").disabled = !navigator.onLine || constanciaQueueRunning || (!pending && !errors);
-}
+    ...v,
 
-async function processConstanciaQueue() {
-  if (constanciaQueueRunning || !currentUser || !currentCentre || !navigator.onLine) {
-    renderConstanciaQueue();
-    return;
-  }
-  constanciaQueueRunning = true;
-  renderConstanciaQueue();
-  try {
-    while (true) {
-      const item = constanciaQueue.find(x => x.status === "pending" || x.status === "error");
-      if (!item) break;
-      item.status = "sending";
-      item.error = "";
-      persistConstanciaQueue();
-      renderConstanciaQueue();
+    personaKey: pkey,
 
-      try {
-        // Revisión de duplicados en segundo plano; no bloquea el formulario.
-        const duplicateQ = query(
-          collection(db, "constancias"),
-          where("centroId", "==", item.centreId),
-          where("personaKey", "==", item.pkey),
-          where("fecha", "==", item.v.fecha)
-        );
-        const duplicateSnap = await getDocs(duplicateQ);
-        if (!item.duplicateConfirmed && !duplicateSnap.empty) {
-          item.status = "duplicate";
-          item.error = "Ya existe una constancia para esta persona y fecha. Revisa el historial.";
-          persistConstanciaQueue();
-          renderConstanciaQueue();
-          continue;
-        }
+    personaId: pkey,
 
-        const personRef = doc(db, "personas", item.pkey);
-        const constanciaRef = doc(db, "constancias", item.firestoreId);
-        const batch = writeBatch(db);
-        batch.set(personRef, {
-          duiAfiliacion: item.v.duiAfiliacion,
-          nombre: item.v.nombre,
-          empresa: item.v.empresa,
-          tipoPersona: item.v.tipoPersona,
-          telefono: item.v.telefono,
-          activo: true,
-          actualizadoEn: serverTimestamp(),
-          ...(!item.foundPerson ? {
-            creadoEn: serverTimestamp(),
-            creadoPor: item.userId
-          } : {})
-        }, { merge: true });
-        batch.set(constanciaRef, {
-          ...item.v,
-          personaKey: item.pkey,
-          personaId: item.pkey,
-          centroId: item.centreId,
-          centroNombre: item.centreName,
-          correoCentro: item.centreEmail,
-          creadoPor: item.userId,
-          creadoEn: serverTimestamp(),
-          estado: "emitida"
-        });
-        await batch.commit();
-        item.status = "done";
-        item.error = "";
-        item.syncedAt = new Date().toISOString();
-        persistConstanciaQueue();
-        renderConstanciaQueue();
-        toast(`Constancia de ${item.v.nombre} sincronizada.`);
-      } catch (e) {
-        console.error("[COLA] Error al sincronizar:", e);
-        item.status = "error";
-        item.error = e?.code === "resource-exhausted"
-          ? "Cuota de Firebase agotada. Permanece guardada en este navegador."
-          : (e.message || "Error de sincronización");
-        persistConstanciaQueue();
-        renderConstanciaQueue();
-        // Evita reintentos en bucle. El usuario puede pulsar Reintentar.
-        break;
-      }
-    }
-  } finally {
-    constanciaQueueRunning = false;
-    persistConstanciaQueue();
-    renderConstanciaQueue();
-  }
-}
+    centroId: centreId(),
 
-$("syncQueueRetry").addEventListener("click", () => {
-  constanciaQueue.forEach(item => {
-    if (item.status === "error") item.status = "pending";
+    centroNombre: currentCentre.nombre,
+
+    correoCentro: currentUser.email,
+
+    creadoPor: currentUser.uid,
+
+    creadoEn: serverTimestamp(),
+
+    estado: "emitida"
+
   });
-  persistConstanciaQueue();
-  processConstanciaQueue();
-});
-window.addEventListener("online", () => {
-  constanciaQueue.forEach(item => {
-    if (item.status === "error" && /cuota|network|offline|unavailable/i.test(item.error || "")) item.status = "pending";
-  });
-  persistConstanciaQueue();
-  processConstanciaQueue();
-});
-window.addEventListener("beforeunload", persistConstanciaQueue);
+
+  msg(
+    "saveMessage",
+    "Constancia guardada correctamente.",
+    "success"
+  );
+
+  toast("Constancia registrada.");
+
+  $("historyDate").value = v.fecha;
+
+  clearForm(false);
+
+}
 
 function clearForm(clearMsg = true) {
 
