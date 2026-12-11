@@ -41,6 +41,10 @@ let isAdmin = false;
 let foundPerson = null;
 let pendingDuplicate = null;
 let savingConstancia = false;
+let constanciaQueueRunning = false;
+let constanciaQueue = [];
+let constanciaQueueStorageKey = "";
+
 
 const today = () => {
   const d = new Date();
@@ -163,6 +167,10 @@ onAuthStateChanged(auth, async user => {
       ...centreSnap.data()
     };
 
+    constanciaQueueStorageKey = `isss_constancias_queue_${currentCentre.centroId || currentCentre.id}`;
+    loadConstanciaQueue();
+    renderConstanciaQueue();
+
     console.info("[INICIO] Centro validado:", currentCentre);
 
     // ======================================
@@ -271,7 +279,7 @@ onAuthStateChanged(auth, async user => {
       toast("Error cargando personal. Revisa la consola.");
     }
 
-    console.info("[INICIO] Acceso completado.");
+    console.info("[INICIO] Acceso completado.");\n    processConstanciaQueue();
     finishAuthLoading();
 
   } catch (e) {
@@ -952,60 +960,46 @@ function readForm() {
   return v;
 }
 
-$("saveConstancia").addEventListener("click", async () => {
-  const button = $("saveConstancia");
+$("saveConstancia").addEventListener("click", () => {
   if (savingConstancia) return;
-
-  savingConstancia = true;
-  button.disabled = true;
-  const originalLabel = button.textContent;
-  button.textContent = "Guardando...";
-
   try {
     if (!currentUser || !currentCentre) {
       throw new Error("Sesión o centro no identificado.");
     }
-
     const v = readForm();
     const pkey = idKey(v.duiAfiliacion);
     if (!pkey) throw new Error("DUI o afiliación inválido.");
 
-    // Consulta específica: evita leer todo el historial del centro en cada guardado.
-    const duplicateQ = query(
-      collection(db, "constancias"),
-      where("centroId", "==", centreId()),
-      where("personaKey", "==", pkey),
-      where("fecha", "==", v.fecha)
-    );
-    const duplicateSnap = await getDocs(duplicateQ);
-    const duplicateDocs = duplicateSnap.docs
-      .sort((a, b) => (b.data().creadoEn?.toMillis?.() || 0) - (a.data().creadoEn?.toMillis?.() || 0));
+    // La cola se guarda primero en el navegador. El formulario queda libre
+    // inmediatamente; la sincronización con Firebase continúa en segundo plano.
+    const item = {
+      queueId: `${Date.now()}_${Math.random().toString(36).slice(2,10)}`,
+      firestoreId: doc(collection(db, "constancias")).id,
+      v,
+      pkey,
+      foundPerson: !!foundPerson,
+      centreId: centreId(),
+      centreName: currentCentre.nombre,
+      centreEmail: currentUser.email,
+      userId: currentUser.uid,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+      error: ""
+    };
 
-    if (!pendingDuplicate && duplicateDocs.length > 0) {
-      pendingDuplicate = {
-        v, pkey, personId: pkey,
-        duplicates: duplicateDocs.map(d => ({ id: d.id, ...d.data() }))
-      };
-      showDuplicate(pendingDuplicate);
-      savingConstancia = false;
-      button.disabled = false;
-      button.textContent = originalLabel;
-      return;
-    }
+    const nextQueue = [...constanciaQueue, item];
+    localStorage.setItem(constanciaQueueStorageKey, JSON.stringify(nextQueue));
+    const previous = constanciaQueue;
+    constanciaQueue = nextQueue;
+    renderConstanciaQueue();
 
-    await writeConstancia(v, pkey);
+    clearForm();
+    toast("Constancia añadida a la cola. Puedes registrar la siguiente.");
+    msg("saveMessage", "Registro recibido. Se enviará a Firebase en segundo plano.", "success");
+    processConstanciaQueue();
   } catch (e) {
-    console.error("[CONSTANCIAS] Guardar:", e);
-    const quota = e?.code === "resource-exhausted";
-    msg("saveMessage",
-      quota
-        ? "Firebase alcanzó su cuota disponible. La constancia NO se guardó. Intenta más tarde o revisa el plan y uso de Firebase."
-        : `No se pudo guardar: ${e.message || e}`,
-      "error"
-    );
-    savingConstancia = false;
-    button.disabled = false;
-    button.textContent = originalLabel;
+    console.error("[COLA] No se pudo encolar:", e);
+    msg("saveMessage", `No se pudo preparar el registro: ${e.message || e}`, "error");
   }
 });
 
@@ -1047,89 +1041,153 @@ $("cancelDuplicate").addEventListener("click", () => {
 
 });
 
-$("continueDuplicate").addEventListener("click", async () => {
-  if (!pendingDuplicate || savingConstancia) return;
-  const p = pendingDuplicate;
-  pendingDuplicate = null;
-  $("duplicateModal").classList.add("hidden");
-  savingConstancia = true;
-  $("saveConstancia").disabled = true;
-  $("saveConstancia").textContent = "Guardando...";
-  try {
-    await writeConstancia(p.v, p.pkey);
-  } catch (e) {
-    console.error("[CONSTANCIAS] Continuar duplicado:", e);
-    msg("saveMessage", `No se pudo guardar: ${e.message || e}`, "error");
-    savingConstancia = false;
-    $("saveConstancia").disabled = false;
-    $("saveConstancia").textContent = "Guardar constancia";
-  }
-});
-
 // ==========================================
 // GUARDAR CONSTANCIA
 // ==========================================
 
-async function writeConstancia(v, pkey) {
-  // Una sola escritura atómica: actualiza la persona y crea la constancia
-  // en el mismo commit para reducir viajes de red y evitar guardados parciales.
-  const personRef = doc(db, "personas", pkey);
-  const constanciaRef = doc(collection(db, "constancias"));
-  const batch = writeBatch(db);
-
-  batch.set(personRef, {
-    duiAfiliacion: v.duiAfiliacion,
-    nombre: v.nombre,
-    empresa: v.empresa,
-    tipoPersona: v.tipoPersona,
-    telefono: v.telefono,
-    activo: true,
-    actualizadoEn: serverTimestamp(),
-    ...(foundPerson ? {} : {
-      creadoEn: serverTimestamp(),
-      creadoPor: currentUser.uid
-    })
-  }, { merge: true });
-
-  batch.set(constanciaRef, {
-    ...v,
-    personaKey: pkey,
-    personaId: pkey,
-    centroId: centreId(),
-    centroNombre: currentCentre.nombre,
-    correoCentro: currentUser.email,
-    creadoPor: currentUser.uid,
-    creadoEn: serverTimestamp(),
-    estado: "emitida"
-  });
-
-  await batch.commit();
-
-  console.info("[CONSTANCIAS] Guardado confirmado:", constanciaRef.id);
-  $("savedSummary").textContent =
-    `${v.nombre} · ${v.duiAfiliacion} · ${v.fecha}`;
-  $("savedModal").classList.remove("hidden");
-  msg("saveMessage", "Constancia guardada correctamente.", "success");
-  toast("Constancia guardada.");
-  $("historyDate").value = v.fecha;
-
-  savingConstancia = false;
-  $("saveConstancia").disabled = false;
-  $("saveConstancia").textContent = "Guardar constancia";
+function loadConstanciaQueue() {
+  try {
+    const raw = localStorage.getItem(constanciaQueueStorageKey) || "[]";
+    const parsed = JSON.parse(raw);
+    constanciaQueue = Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    console.error("[COLA] No se pudo leer la cola local:", e);
+    constanciaQueue = [];
+  }
 }
 
-$("savedNew").addEventListener("click", () => {
-  $("savedModal").classList.add("hidden");
-  clearForm();
-  $("personId").focus();
-});
+function persistConstanciaQueue() {
+  try {
+    localStorage.setItem(constanciaQueueStorageKey, JSON.stringify(constanciaQueue));
+    return true;
+  } catch (e) {
+    console.error("[COLA] No se pudo guardar la cola:", e);
+    msg("saveMessage", "El navegador no pudo guardar la cola local. Libera espacio o revisa el almacenamiento.", "error");
+    return false;
+  }
+}
 
-$("savedGoHistory").addEventListener("click", async () => {
-  $("savedModal").classList.add("hidden");
-  clearForm();
-  document.querySelector('[data-view="historial"]')?.click();
-  await loadHistory();
+function renderConstanciaQueue() {
+  const panel = $("syncQueuePanel");
+  if (!panel) return;
+  const pending = constanciaQueue.filter(x => x.status === "pending" || x.status === "sending" || x.status === "error").length;
+  const done = constanciaQueue.filter(x => x.status === "done").length;
+  const errors = constanciaQueue.filter(x => x.status === "error").length;
+  const conflicts = constanciaQueue.filter(x => x.status === "duplicate").length;
+  const total = constanciaQueue.length;
+  panel.classList.toggle("hidden", total === 0);
+  $("syncQueueCount").textContent = `${pending} pendientes · ${done} sincronizadas`;
+  $("syncQueueProgress").style.width = total ? `${Math.round(done / total * 100)}%` : "0%";
+  let status = constanciaQueueRunning ? "Enviando registros a Firebase en segundo plano…" : "La cola está guardada en este navegador.";
+  if (!navigator.onLine) status = "Sin conexión. Los registros quedan guardados aquí hasta recuperar internet.";
+  if (errors) status = `${errors} registro(s) necesitan reintento.`;
+  if (conflicts) status = `${conflicts} posible(s) duplicado(s): revisa el historial antes de volver a registrarlos.`;
+  if (!pending && !errors && !conflicts && done) status = "Todos los registros de la cola están sincronizados.";
+  $("syncQueueStatus").textContent = status;
+  $("syncQueueRetry").disabled = !navigator.onLine || constanciaQueueRunning || (!pending && !errors);
+}
+
+async function processConstanciaQueue() {
+  if (constanciaQueueRunning || !currentUser || !currentCentre || !navigator.onLine) {
+    renderConstanciaQueue();
+    return;
+  }
+  constanciaQueueRunning = true;
+  renderConstanciaQueue();
+  try {
+    while (true) {
+      const item = constanciaQueue.find(x => x.status === "pending" || x.status === "error");
+      if (!item) break;
+      item.status = "sending";
+      item.error = "";
+      persistConstanciaQueue();
+      renderConstanciaQueue();
+
+      try {
+        // Revisión de duplicados en segundo plano; no bloquea el formulario.
+        const duplicateQ = query(
+          collection(db, "constancias"),
+          where("centroId", "==", item.centreId),
+          where("personaKey", "==", item.pkey),
+          where("fecha", "==", item.v.fecha)
+        );
+        const duplicateSnap = await getDocs(duplicateQ);
+        if (!item.duplicateConfirmed && !duplicateSnap.empty) {
+          item.status = "duplicate";
+          item.error = "Ya existe una constancia para esta persona y fecha. Revisa el historial.";
+          persistConstanciaQueue();
+          renderConstanciaQueue();
+          continue;
+        }
+
+        const personRef = doc(db, "personas", item.pkey);
+        const constanciaRef = doc(db, "constancias", item.firestoreId);
+        const batch = writeBatch(db);
+        batch.set(personRef, {
+          duiAfiliacion: item.v.duiAfiliacion,
+          nombre: item.v.nombre,
+          empresa: item.v.empresa,
+          tipoPersona: item.v.tipoPersona,
+          telefono: item.v.telefono,
+          activo: true,
+          actualizadoEn: serverTimestamp(),
+          ...(!item.foundPerson ? {
+            creadoEn: serverTimestamp(),
+            creadoPor: item.userId
+          } : {})
+        }, { merge: true });
+        batch.set(constanciaRef, {
+          ...item.v,
+          personaKey: item.pkey,
+          personaId: item.pkey,
+          centroId: item.centreId,
+          centroNombre: item.centreName,
+          correoCentro: item.centreEmail,
+          creadoPor: item.userId,
+          creadoEn: serverTimestamp(),
+          estado: "emitida"
+        });
+        await batch.commit();
+        item.status = "done";
+        item.error = "";
+        item.syncedAt = new Date().toISOString();
+        persistConstanciaQueue();
+        renderConstanciaQueue();
+        toast(`Constancia de ${item.v.nombre} sincronizada.`);
+      } catch (e) {
+        console.error("[COLA] Error al sincronizar:", e);
+        item.status = "error";
+        item.error = e?.code === "resource-exhausted"
+          ? "Cuota de Firebase agotada. Permanece guardada en este navegador."
+          : (e.message || "Error de sincronización");
+        persistConstanciaQueue();
+        renderConstanciaQueue();
+        // Evita reintentos en bucle. El usuario puede pulsar Reintentar.
+        break;
+      }
+    }
+  } finally {
+    constanciaQueueRunning = false;
+    persistConstanciaQueue();
+    renderConstanciaQueue();
+  }
+}
+
+$("syncQueueRetry").addEventListener("click", () => {
+  constanciaQueue.forEach(item => {
+    if (item.status === "error") item.status = "pending";
+  });
+  persistConstanciaQueue();
+  processConstanciaQueue();
 });
+window.addEventListener("online", () => {
+  constanciaQueue.forEach(item => {
+    if (item.status === "error" && /cuota|network|offline|unavailable/i.test(item.error || "")) item.status = "pending";
+  });
+  persistConstanciaQueue();
+  processConstanciaQueue();
+});
+window.addEventListener("beforeunload", persistConstanciaQueue);
 
 function clearForm(clearMsg = true) {
 
