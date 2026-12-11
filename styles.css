@@ -239,3 +239,6 @@ footer{font-size:11px;color:#71849a}
 @keyframes signatureFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 @media(max-width:650px){.topbar{padding:14px;border-radius:15px;margin-bottom:18px}.panel{padding:18px;border-radius:16px}.creator-signature{padding:13px 18px}.creator-signature strong{font-size:19px}}
 @media(prefers-reduced-motion:reduce){.main,.panel,.creator-signature,.toast,.modal-card,.reason-dropdown{animation:none!important}.panel,.nav-item,.btn,.field input,.field select,.field textarea{transition:none!important}}
+
+/* Filtrado real de motivos en el selector */
+.reason-check.reason-filter-hidden{display:none!important}

@@ -322,13 +322,13 @@ $("mainNav").addEventListener("click", e => {
 function normalizeTime12(value) {
   const raw = String(value || "").trim().toUpperCase();
   if (!raw) return "";
-  const m12 = raw.match(/^(\\d{1,2}):(\\d{2})\\s*(AM|PM)$/);
+  const m12 = raw.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/);
   if (m12) {
     const h = Number(m12[1]), min = Number(m12[2]), ap = m12[3];
     if (h < 1 || h > 12 || min > 59) throw new Error("Hora inválida. Ejemplo: 08:30 AM.");
     return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")} ${ap}`;
   }
-  const m24 = raw.match(/^(\\d{1,2}):(\\d{2})$/);
+  const m24 = raw.match(/^(\d{1,2}):(\d{2})$/);
   if (m24) {
     const h24 = Number(m24[1]), min = Number(m24[2]);
     if (h24 > 23 || min > 59) throw new Error("Hora inválida. Ejemplo: 08:30 AM.");
@@ -389,12 +389,12 @@ function suggestExit() {
   const input = $(id);
   const period = $(`${id === "entryTime" ? "entry" : "exit"}Period`);
   input.addEventListener("input", () => {
-    const digits = input.value.replace(/\\D/g, "").slice(0, 4);
+    const digits = input.value.replace(/\D/g, "").slice(0, 4);
     if (digits.length === 4) input.value = `${digits.slice(0, 2)}:${digits.slice(2)}`;
     updateTimeAmPm(id);
   });
   input.addEventListener("blur", () => {
-    const digits = input.value.replace(/\\D/g, "");
+    const digits = input.value.replace(/\D/g, "");
     if (digits.length === 3) input.value = `0${digits[0]}:${digits.slice(1)}`;
     else if (digits.length === 4) input.value = `${digits.slice(0, 2)}:${digits.slice(2)}`;
     updateTimeAmPm(id);
@@ -469,18 +469,25 @@ async function loadMotives() {
     });
   }
 
+  const filterReasonOptions = () => {
+    const term = norm(searchInput?.value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    let visible = 0;
+    container.querySelectorAll(".reason-check").forEach(label => {
+      const labelText = norm(label.textContent).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const show = !term || labelText.includes(term);
+      // Clase específica: .reason-check tiene display:flex!important y no debe
+      // ser ocultada por la clase genérica .hidden.
+      label.classList.toggle("reason-filter-hidden", !show);
+      if (show) visible++;
+    });
+    noResults?.classList.toggle("hidden", visible > 0);
+  };
+
   if (searchInput && !searchInput.dataset.bound) {
     searchInput.dataset.bound = "1";
-    searchInput.addEventListener("input", () => {
-      const term = norm(searchInput.value);
-      let visible = 0;
-      container.querySelectorAll(".reason-check").forEach(label => {
-        const show = norm(label.textContent).includes(term);
-        label.classList.toggle("hidden", !show);
-        if (show) visible++;
-      });
-      noResults?.classList.toggle("hidden", visible > 0);
-    });
+    ["input", "search", "keyup"].forEach(eventName =>
+      searchInput.addEventListener(eventName, filterReasonOptions)
+    );
   }
 
   const list = $("reasonList");
@@ -523,6 +530,7 @@ async function loadMotives() {
   });
   updateReasonCount();
   if (searchInput) searchInput.value = "";
+  filterReasonOptions();
   if (noResults) noResults.classList.add("hidden");
 }
 
