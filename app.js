@@ -1,4 +1,4 @@
-// RELEASE 20261210-9 — companion patient details — stable queries, central people directory create/edit, import support.
+// RELEASE 20261210-10 — faster atomic save — companion patient details — stable queries, central people directory create/edit, import support.
 
 import { auth, db, googleProvider } from "./firebase.js";
 
@@ -15,6 +15,7 @@ import {
   getDocs,
   setDoc,
   addDoc,
+  writeBatch,
   updateDoc,
   deleteDoc,
   query,
@@ -969,21 +970,6 @@ $("saveConstancia").addEventListener("click", async () => {
     const pkey = idKey(v.duiAfiliacion);
     if (!pkey) throw new Error("DUI o afiliación inválido.");
 
-    // Actualizar el directorio de personas solo después de validar el formulario.
-    await setDoc(doc(db, "personas", pkey), {
-      duiAfiliacion: v.duiAfiliacion,
-      nombre: v.nombre,
-      empresa: v.empresa,
-      tipoPersona: v.tipoPersona,
-      telefono: v.telefono,
-      activo: true,
-      actualizadoEn: serverTimestamp(),
-      ...(foundPerson ? {} : {
-        creadoEn: serverTimestamp(),
-        creadoPor: currentUser.uid
-      })
-    }, { merge: true });
-
     // Consulta específica: evita leer todo el historial del centro en cada guardado.
     const duplicateQ = query(
       collection(db, "constancias"),
@@ -1085,7 +1071,27 @@ $("continueDuplicate").addEventListener("click", async () => {
 // ==========================================
 
 async function writeConstancia(v, pkey) {
-  const savedRef = await addDoc(collection(db, "constancias"), {
+  // Una sola escritura atómica: actualiza la persona y crea la constancia
+  // en el mismo commit para reducir viajes de red y evitar guardados parciales.
+  const personRef = doc(db, "personas", pkey);
+  const constanciaRef = doc(collection(db, "constancias"));
+  const batch = writeBatch(db);
+
+  batch.set(personRef, {
+    duiAfiliacion: v.duiAfiliacion,
+    nombre: v.nombre,
+    empresa: v.empresa,
+    tipoPersona: v.tipoPersona,
+    telefono: v.telefono,
+    activo: true,
+    actualizadoEn: serverTimestamp(),
+    ...(foundPerson ? {} : {
+      creadoEn: serverTimestamp(),
+      creadoPor: currentUser.uid
+    })
+  }, { merge: true });
+
+  batch.set(constanciaRef, {
     ...v,
     personaKey: pkey,
     personaId: pkey,
@@ -1097,7 +1103,9 @@ async function writeConstancia(v, pkey) {
     estado: "emitida"
   });
 
-  console.info("[CONSTANCIAS] Guardado confirmado:", savedRef.id);
+  await batch.commit();
+
+  console.info("[CONSTANCIAS] Guardado confirmado:", constanciaRef.id);
   $("savedSummary").textContent =
     `${v.nombre} · ${v.duiAfiliacion} · ${v.fecha}`;
   $("savedModal").classList.remove("hidden");
