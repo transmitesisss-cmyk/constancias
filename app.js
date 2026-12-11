@@ -1097,7 +1097,10 @@ $("continueDuplicate").addEventListener("click", async () => {
 
 async function writeConstancia(v, pkey) {
 
-  await addDoc(collection(db, "constancias"), {
+  // Esperar la confirmación de Firestore antes de recargar la página.
+  // Si el guardado falla, la página permanece abierta y el error se muestra
+  // en el controlador del botón Guardar constancia.
+  const savedRef = await addDoc(collection(db, "constancias"), {
 
     ...v,
 
@@ -1119,17 +1122,19 @@ async function writeConstancia(v, pkey) {
 
   });
 
+  console.info("[CONSTANCIAS] Guardado confirmado:", savedRef.id);
+
   msg(
     "saveMessage",
-    "Constancia guardada correctamente.",
+    "Constancia guardada correctamente. Recargando el sistema...",
     "success"
   );
 
-  toast("Constancia registrada.");
+  toast("Constancia registrada. Recargando...");
 
-  $("historyDate").value = v.fecha;
-
-  clearForm(false);
+  // Recargar solo después de que addDoc haya terminado correctamente.
+  // Firebase Auth conserva la sesión, por lo que no debe pedir iniciar sesión.
+  window.setTimeout(() => window.location.reload(), 1400);
 
 }
 
