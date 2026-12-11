@@ -39,6 +39,7 @@ let currentCentre = null;
 let isAdmin = false;
 let foundPerson = null;
 let pendingDuplicate = null;
+let savingConstancia = false;
 
 const today = () => {
   const d = new Date();
@@ -951,82 +952,75 @@ function readForm() {
 }
 
 $("saveConstancia").addEventListener("click", async () => {
+  const button = $("saveConstancia");
+  if (savingConstancia) return;
+
+  savingConstancia = true;
+  button.disabled = true;
+  const originalLabel = button.textContent;
+  button.textContent = "Guardando...";
 
   try {
-
     if (!currentUser || !currentCentre) {
       throw new Error("Sesión o centro no identificado.");
     }
 
     const v = readForm();
-
     const pkey = idKey(v.duiAfiliacion);
+    if (!pkey) throw new Error("DUI o afiliación inválido.");
 
-    if (!pkey) {
-      throw new Error("DUI o afiliación inválido.");
-    }
+    // Actualizar el directorio de personas solo después de validar el formulario.
+    await setDoc(doc(db, "personas", pkey), {
+      duiAfiliacion: v.duiAfiliacion,
+      nombre: v.nombre,
+      empresa: v.empresa,
+      tipoPersona: v.tipoPersona,
+      telefono: v.telefono,
+      activo: true,
+      actualizadoEn: serverTimestamp(),
+      ...(foundPerson ? {} : {
+        creadoEn: serverTimestamp(),
+        creadoPor: currentUser.uid
+      })
+    }, { merge: true });
 
-    await setDoc(
-      doc(db, "personas", pkey),
-      {
-
-        duiAfiliacion: v.duiAfiliacion,
-        nombre: v.nombre,
-        empresa: v.empresa,
-        tipoPersona: v.tipoPersona,
-        telefono: v.telefono,
-
-        activo: true,
-
-        actualizadoEn: serverTimestamp(),
-
-        ...(foundPerson
-          ? {}
-          : {
-              creadoEn: serverTimestamp(),
-              creadoPor: currentUser.uid
-            })
-
-      },
-      { merge: true }
-    );
-
+    // Consulta específica: evita leer todo el historial del centro en cada guardado.
     const duplicateQ = query(
       collection(db, "constancias"),
-      where("centroId", "==", centreId())
+      where("centroId", "==", centreId()),
+      where("personaKey", "==", pkey),
+      where("fecha", "==", v.fecha)
     );
     const duplicateSnap = await getDocs(duplicateQ);
     const duplicateDocs = duplicateSnap.docs
-      .filter(d => d.data().personaKey === pkey && d.data().fecha === v.fecha)
       .sort((a, b) => (b.data().creadoEn?.toMillis?.() || 0) - (a.data().creadoEn?.toMillis?.() || 0));
 
     if (!pendingDuplicate && duplicateDocs.length > 0) {
-
       pendingDuplicate = {
-        v,
-        pkey,
-        personId: pkey,
-        duplicates: duplicateDocs.map(d => ({
-          id: d.id,
-          ...d.data()
-        }))
+        v, pkey, personId: pkey,
+        duplicates: duplicateDocs.map(d => ({ id: d.id, ...d.data() }))
       };
-
       showDuplicate(pendingDuplicate);
-
+      savingConstancia = false;
+      button.disabled = false;
+      button.textContent = originalLabel;
       return;
     }
 
     await writeConstancia(v, pkey);
-
   } catch (e) {
-
     console.error("[CONSTANCIAS] Guardar:", e);
-
-    msg("saveMessage", e.message, "error");
-
+    const quota = e?.code === "resource-exhausted";
+    msg("saveMessage",
+      quota
+        ? "Firebase alcanzó su cuota disponible. La constancia NO se guardó. Intenta más tarde o revisa el plan y uso de Firebase."
+        : `No se pudo guardar: ${e.message || e}`,
+      "error"
+    );
+    savingConstancia = false;
+    button.disabled = false;
+    button.textContent = originalLabel;
   }
-
 });
 
 // ==========================================
@@ -1068,27 +1062,22 @@ $("cancelDuplicate").addEventListener("click", () => {
 });
 
 $("continueDuplicate").addEventListener("click", async () => {
-
-  if (!pendingDuplicate) return;
-
+  if (!pendingDuplicate || savingConstancia) return;
   const p = pendingDuplicate;
-
   pendingDuplicate = null;
-
   $("duplicateModal").classList.add("hidden");
-
+  savingConstancia = true;
+  $("saveConstancia").disabled = true;
+  $("saveConstancia").textContent = "Guardando...";
   try {
-
     await writeConstancia(p.v, p.pkey);
-
   } catch (e) {
-
     console.error("[CONSTANCIAS] Continuar duplicado:", e);
-
-    msg("saveMessage", e.message, "error");
-
+    msg("saveMessage", `No se pudo guardar: ${e.message || e}`, "error");
+    savingConstancia = false;
+    $("saveConstancia").disabled = false;
+    $("saveConstancia").textContent = "Guardar constancia";
   }
-
 });
 
 // ==========================================
@@ -1096,47 +1085,43 @@ $("continueDuplicate").addEventListener("click", async () => {
 // ==========================================
 
 async function writeConstancia(v, pkey) {
-
-  // Esperar la confirmación de Firestore antes de recargar la página.
-  // Si el guardado falla, la página permanece abierta y el error se muestra
-  // en el controlador del botón Guardar constancia.
   const savedRef = await addDoc(collection(db, "constancias"), {
-
     ...v,
-
     personaKey: pkey,
-
     personaId: pkey,
-
     centroId: centreId(),
-
     centroNombre: currentCentre.nombre,
-
     correoCentro: currentUser.email,
-
     creadoPor: currentUser.uid,
-
     creadoEn: serverTimestamp(),
-
     estado: "emitida"
-
   });
 
   console.info("[CONSTANCIAS] Guardado confirmado:", savedRef.id);
+  $("savedSummary").textContent =
+    `${v.nombre} · ${v.duiAfiliacion} · ${v.fecha}`;
+  $("savedModal").classList.remove("hidden");
+  msg("saveMessage", "Constancia guardada correctamente.", "success");
+  toast("Constancia guardada.");
+  $("historyDate").value = v.fecha;
 
-  msg(
-    "saveMessage",
-    "Constancia guardada correctamente. Recargando el sistema...",
-    "success"
-  );
-
-  toast("Constancia registrada. Recargando...");
-
-  // Recargar solo después de que addDoc haya terminado correctamente.
-  // Firebase Auth conserva la sesión, por lo que no debe pedir iniciar sesión.
-  window.setTimeout(() => window.location.reload(), 1400);
-
+  savingConstancia = false;
+  $("saveConstancia").disabled = false;
+  $("saveConstancia").textContent = "Guardar constancia";
 }
+
+$("savedNew").addEventListener("click", () => {
+  $("savedModal").classList.add("hidden");
+  clearForm();
+  $("personId").focus();
+});
+
+$("savedGoHistory").addEventListener("click", async () => {
+  $("savedModal").classList.add("hidden");
+  clearForm();
+  document.querySelector('[data-view="historial"]')?.click();
+  await loadHistory();
+});
 
 function clearForm(clearMsg = true) {
 
