@@ -897,7 +897,7 @@ function readForm() {
 
     empresa: $("personCompany").value.trim(),
 
-    tipoPersona: $("personType").value,
+    tipoPersona: $("personType").value || "No especificado",
 
     telefono: $("personPhone").value.trim(),
 
