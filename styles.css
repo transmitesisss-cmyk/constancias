@@ -242,3 +242,7 @@ footer{font-size:11px;color:#71849a}
 
 /* Filtrado real de motivos en el selector */
 .reason-check.reason-filter-hidden{display:none!important}
+
+.managed-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.managed-item{display:flex;align-items:center;justify-content:space-between;gap:10px}
+@media(max-width:560px){.managed-actions{gap:4px}.managed-actions .btn{padding:6px 8px;font-size:11px}}

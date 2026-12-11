@@ -529,11 +529,25 @@ async function loadMotives() {
 
     if (list) {
       list.appendChild(
-        managedRow(data.nombre, async () => {
-          await updateDoc(doc(db, "motivos", d.id), { activo: false });
-          await loadMotives();
-          toast("Motivo desactivado.");
-        })
+        managedRow(
+          data.nombre,
+          async () => {
+            await updateDoc(doc(db, "motivos", d.id), { activo: false });
+            await loadMotives();
+            toast("Motivo desactivado.");
+          },
+          async () => {
+            const nuevoNombre = prompt("Editar motivo:", data.nombre || "");
+            if (nuevoNombre === null) return;
+            const limpio = nuevoNombre.trim();
+            if (!limpio) return toast("El nombre del motivo no puede quedar vacío.");
+            const repetidos = motiveDocs.filter(x => x.id !== d.id && norm(x.data().nombre) === norm(limpio));
+            if (repetidos.length) return toast("Ya existe otro motivo con ese nombre.");
+            await updateDoc(doc(db, "motivos", d.id), { nombre: limpio, actualizadoEn: serverTimestamp() });
+            await loadMotives();
+            toast("Motivo actualizado correctamente.");
+          }
+        )
       );
     }
   });
@@ -662,16 +676,20 @@ async function loadStaff() {
       managedRow(
         data.nombre,
         async () => {
-
-          await updateDoc(
-            doc(db, "personal", d.id),
-            { activo: false }
-          );
-
+          await updateDoc(doc(db, "personal", d.id), { activo: false });
           await loadStaff();
-
           toast("Personal desactivado.");
-
+        },
+        async () => {
+          const nuevoNombre = prompt("Editar nombre del personal:", data.nombre || "");
+          if (nuevoNombre === null) return;
+          const limpio = nuevoNombre.trim();
+          if (!limpio) return toast("El nombre no puede quedar vacío.");
+          const repetidos = staffDocs.filter(x => x.id !== d.id && norm(x.data().nombre) === norm(limpio));
+          if (repetidos.length) return toast("Esta persona ya está registrada.");
+          await updateDoc(doc(db, "personal", d.id), { nombre: limpio, actualizadoEn: serverTimestamp() });
+          await loadStaff();
+          toast("Personal actualizado correctamente.");
         }
       )
     );
@@ -750,41 +768,48 @@ $("addStaff").addEventListener("click", async () => {
 // FILAS DE ADMINISTRACIÓN
 // ==========================================
 
-function managedRow(name, remove) {
-
+function managedRow(name, remove, edit) {
   const div = document.createElement("div");
   div.className = "managed-item";
 
   const span = document.createElement("span");
   span.textContent = name;
-
   div.appendChild(span);
 
-  // Solo administrador puede desactivar registros.
+  // Solo administradores pueden editar o desactivar catálogos.
   if (isAdmin) {
+    const actions = document.createElement("div");
+    actions.className = "managed-actions";
 
-    const btn = document.createElement("button");
-
-    btn.textContent = "Desactivar";
-    btn.className = "btn tiny secondary";
-
-    btn.onclick = async () => {
-
-      if (!confirm(`¿Deseas desactivar "${name}"?`)) {
-        return;
-      }
-
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.textContent = "Editar";
+    editBtn.className = "btn tiny secondary";
+    editBtn.onclick = async () => {
       try {
-        await remove();
+        await edit?.();
+      } catch (e) {
+        console.error("[GESTIÓN] Error editando:", e);
+        toast(`No se pudo editar: ${e.message || e}`);
+      }
+    };
+    actions.appendChild(editBtn);
+
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.textContent = "Desactivar";
+    removeBtn.className = "btn tiny secondary";
+    removeBtn.onclick = async () => {
+      if (!confirm(`¿Deseas desactivar "${name}"?`)) return;
+      try {
+        await remove?.();
       } catch (e) {
         console.error("[GESTIÓN] Error:", e);
-        toast(`No se pudo desactivar: ${e.message}`);
+        toast(`No se pudo desactivar: ${e.message || e}`);
       }
-
     };
-
-    div.appendChild(btn);
-
+    actions.appendChild(removeBtn);
+    div.appendChild(actions);
   }
 
   return div;
