@@ -43,8 +43,30 @@
 .companion-fields{margin-top:16px;padding-top:15px;border-top:1px solid #dce7f2;animation:companionReveal .22s ease-out}
 @keyframes companionReveal{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
 </style>
+
+<style id="auth-loading-style">
+#authLoading{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:24px;background:linear-gradient(135deg,#0d315b,#1d5c9a);transition:opacity .28s ease,visibility .28s ease}
+#authLoading.done{opacity:0;visibility:hidden;pointer-events:none}
+.auth-loading-card{width:min(390px,100%);padding:38px 28px;border-radius:22px;background:#fff;text-align:center;box-shadow:0 24px 70px #071d3655;animation:authCardIn .45s ease both}
+.auth-loading-logo{width:72px;height:72px;margin:0 auto 18px;display:grid;place-items:center;border-radius:19px;background:#102f52;color:#fff;font-size:24px;font-weight:900;letter-spacing:1px}
+.auth-spinner{width:38px;height:38px;margin:24px auto 14px;border:4px solid #e3edf7;border-top-color:#2474b9;border-radius:50%;animation:authSpin .8s linear infinite}
+.auth-loading-title{margin:0;color:#17324f;font-size:20px;font-weight:800}
+.auth-loading-text{margin:9px 0 0;color:#71839a;font-size:13px}
+@keyframes authSpin{to{transform:rotate(360deg)}}@keyframes authCardIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.auth-spinner{animation-duration:1.8s}#authLoading,.auth-loading-card{transition:none;animation:none}}
+</style>
+
 </head>
 <body>
+  <div id="authLoading" role="status" aria-live="polite">
+    <div class="auth-loading-card">
+      <div class="auth-loading-logo">ISSS</div>
+      <h2 class="auth-loading-title">Atención al Usuario</h2>
+      <div class="auth-spinner" aria-hidden="true"></div>
+      <p class="auth-loading-text">Verificando tu sesión segura...</p>
+    </div>
+  </div>
+
   <div id="loginView" class="login-screen">
     <div class="login-card">
       <div class="brand-mark">ISSS</div>

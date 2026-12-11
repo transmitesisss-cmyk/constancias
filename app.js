@@ -28,6 +28,11 @@ import {
 
 const $ = id => document.getElementById(id);
 
+function finishAuthLoading() {
+  const loader = $("authLoading");
+  if (loader) loader.classList.add("done");
+}
+
 let currentUser = null;
 let currentCentre = null;
 let isAdmin = false;
@@ -111,6 +116,7 @@ onAuthStateChanged(auth, async user => {
 
     $("loginView").classList.remove("hidden");
     $("appView").classList.add("hidden");
+    finishAuthLoading();
 
     return;
   }
@@ -263,6 +269,7 @@ onAuthStateChanged(auth, async user => {
     }
 
     console.info("[INICIO] Acceso completado.");
+    finishAuthLoading();
 
   } catch (e) {
 
@@ -281,6 +288,7 @@ onAuthStateChanged(auth, async user => {
       `Error en "${etapa}": ${e.code || ""} - ${e.message}`,
       "error"
     );
+    finishAuthLoading();
   }
 });
 
