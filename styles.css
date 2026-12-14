@@ -272,3 +272,33 @@ footer{font-size:11px;color:#71849a}
 .validation-card h3{margin:0 0 8px;color:#173b62}
 .validation-card p{margin:0 0 18px;color:#5c6f83;line-height:1.55;font-size:14px}
 .validation-card .modal-actions{justify-content:center}
+
+/* UI refinada: búsqueda, toasts y modal */
+#personStatus{min-height:22px;margin:10px 0 14px;transition:all .25s ease}
+#personStatus.loading{color:#2563a5;display:flex;align-items:center;gap:9px}
+#personStatus.loading:before{content:"";width:13px;height:13px;border:2px solid #bfdbfe;border-top-color:#1765a8;border-radius:50%;animation:isssSpin .7s linear infinite}
+#personStatus.success{color:#12804a}#personStatus.warning{color:#98600b}#personStatus.error{color:#b42318}
+#searchPerson{min-width:112px;transition:transform .2s ease,box-shadow .2s ease}#searchPerson:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 8px 18px #1765a822}
+#searchPerson:disabled{opacity:.78;cursor:wait}
+.search-spinner{display:inline-block;width:13px;height:13px;border:2px solid #b8d7f4;border-top-color:#1765a8;border-radius:50%;vertical-align:-2px;margin-right:6px;animation:isssSpin .65s linear infinite}
+.field-found{animation:foundPulse .8s ease}
+.toast{position:fixed;z-index:10000;right:24px;top:24px;display:flex;align-items:center;gap:13px;width:min(430px,calc(100vw - 32px));padding:16px 18px 19px;border:1px solid #ffffff55;border-radius:17px;background:#fff;color:#19324d;box-shadow:0 18px 55px #102b4930;overflow:hidden;animation:toastEnter .38s cubic-bezier(.2,.8,.2,1);backdrop-filter:blur(16px)}
+.toast.hidden{display:none}.toast-icon{width:38px;height:38px;flex:0 0 38px;border-radius:12px;display:grid;place-items:center;font-size:20px;font-weight:800;background:#e8f7ee;color:#16834d}
+.toast-content{display:flex;flex-direction:column;gap:3px;min-width:0}.toast-title{font-size:13px;color:#18324d}.toast-message{font-size:13px;line-height:1.45;color:#53677d;overflow-wrap:anywhere}
+.toast-success{border-left:4px solid #16a05b}.toast-success .toast-icon{background:#e8f7ee;color:#16834d}
+.toast-warning{border-left:4px solid #d99a20}.toast-warning .toast-icon{background:#fff4dc;color:#a86a08}
+.toast-error{border-left:4px solid #d64242}.toast-error .toast-icon{background:#ffeded;color:#bd3030}
+.toast-info{border-left:4px solid #3286cc}.toast-info .toast-icon{background:#eaf4ff;color:#1765a8}
+.toast-progress{position:absolute;bottom:0;left:0;height:3px;width:100%;background:#1765a8;transform-origin:left;animation:toastProgress 4.6s linear forwards}
+.toast-success .toast-progress{background:#16a05b}.toast-warning .toast-progress{background:#d99a20}.toast-error .toast-progress{background:#d64242}
+.toast-leaving{animation:toastLeave .24s ease forwards}
+.validation-card{border:1px solid #e1eaf4;border-radius:24px;padding:30px;box-shadow:0 24px 80px #102b4940;animation:modalPop .32s cubic-bezier(.2,.85,.25,1.15)}
+.validation-icon{width:62px;height:62px;border-radius:20px;box-shadow:0 8px 22px #d99a2028;animation:iconFloat 2.8s ease-in-out infinite}
+.modal:not(.hidden){backdrop-filter:blur(7px);animation:modalBackdrop .2s ease}
+.validation-card h3{font-size:20px;letter-spacing:-.02em}.validation-card p{font-size:14px}
+@keyframes isssSpin{to{transform:rotate(360deg)}}@keyframes toastEnter{from{opacity:0;transform:translate3d(24px,-12px,0) scale(.96)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes toastLeave{to{opacity:0;transform:translate3d(20px,-8px,0) scale(.97)}}@keyframes toastProgress{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@keyframes modalPop{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}@keyframes modalBackdrop{from{opacity:0}to{opacity:1}}
+@keyframes iconFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}@keyframes foundPulse{0%{box-shadow:0 0 0 0 #20a46444}100%{box-shadow:0 0 0 9px #20a46400}}
+@media(max-width:600px){.toast{top:12px;right:12px;width:calc(100vw - 24px);padding:13px 14px 16px}.validation-card{padding:24px 20px}}
+@media(prefers-reduced-motion:reduce){.toast,.toast-progress,.validation-card,.validation-icon,#searchPerson,.search-spinner,#personStatus:before{animation:none!important;transition:none!important}}

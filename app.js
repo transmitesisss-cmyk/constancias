@@ -70,13 +70,17 @@ const msg = (id, text, type = "") => {
 
 let toastTimer = null;
 const toast = (text, type = "info") => {
-  const e = $("toast");
-  if (!e) return;
-  e.textContent = text;
-  e.className = `toast toast-${type}`;
-  e.classList.remove("hidden");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => e.classList.add("hidden"), 4200);
+  const e = $("toast"); if (!e) return;
+  const config={success:["✓","Listo"],error:["!","Ocurrió un problema"],warning:["⚠","Atención"],info:["i","Información"]};
+  const [symbol,title]=config[type]||config.info; e.replaceChildren();
+  const icon=document.createElement("span"); icon.className="toast-icon"; icon.textContent=symbol;
+  const content=document.createElement("span"); content.className="toast-content";
+  const heading=document.createElement("strong"); heading.className="toast-title"; heading.textContent=title;
+  const body=document.createElement("span"); body.className="toast-message"; body.textContent=String(text??"");
+  const progress=document.createElement("span"); progress.className="toast-progress";
+  content.append(heading,body); e.append(icon,content,progress);
+  e.className=`toast toast-${type}`; e.setAttribute("role",type==="error"?"alert":"status"); e.classList.remove("hidden");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>{e.classList.add("toast-leaving");setTimeout(()=>{e.classList.add("hidden");e.classList.remove("toast-leaving");},260);},4600);
 };
 
 function showValidationModal(message) {
@@ -873,80 +877,39 @@ $("personId").addEventListener("keydown", e => {
 });
 
 async function searchPerson() {
-
-  const raw = $("personId").value.trim();
-
-  if (!raw) {
-    return msg("personStatus", "Ingresa DUI o afiliación.", "error");
-  }
-
+  const raw=$("personId").value.trim(), button=$("searchPerson"), originalLabel=button.innerHTML;
+  if(!raw){toast("Escribe un DUI o número de afiliación para iniciar la búsqueda.","warning");$("personId").focus();return;}
+  button.disabled=true; button.classList.add("is-searching"); button.innerHTML='<span class="search-spinner" aria-hidden="true"></span> Buscando…';
+  msg("personStatus","Consultando la base compartida de personas…","loading");
   try {
-
-    let snap = null;
-    const normalizedKey = idKey(raw);
-    if (/^[0-9-]+$/.test(raw)) {
-      snap = await getDoc(doc(db, "personas", normalizedKey));
-    } else {
-      const peopleSnap = await getDocs(collection(db, "personas"));
-      const searchTerm = norm(raw);
-      const matches = peopleSnap.docs.filter(d => norm(d.data().nombre || "").includes(searchTerm));
-      if (matches.length === 1) snap = matches[0];
-      else if (matches.length > 1) {
-        msg("personStatus", `Hay ${matches.length} coincidencias. Usa el buscador de Personas para elegir el registro exacto por DUI.`, "error");
-        return;
-      }
+    let snap=null; const normalizedKey=idKey(raw);
+    if(/^[0-9-]+$/.test(raw)) snap=await getDoc(doc(db,"personas",normalizedKey));
+    else {
+      const peopleSnap=await getDocs(collection(db,"personas")), term=norm(raw);
+      const matches=peopleSnap.docs.filter(d=>norm(d.data().nombre||"").includes(term));
+      if(matches.length===1) snap=matches[0];
+      else if(matches.length>1){foundPerson=null;msg("personStatus",`Se encontraron ${matches.length} coincidencias. Usa el DUI o afiliación exactos.`,"warning");toast(`Hay ${matches.length} personas con nombres similares. Usa el DUI o afiliación para identificar la correcta.`,"warning");return;}
     }
-
-    if (snap && snap.exists()) {
-
-      foundPerson = {
-        id: snap.id,
-        ...snap.data()
-      };
-
-      $("personName").value = foundPerson.nombre || "";
-      $("personCompany").value = foundPerson.empresa || "";
-      $("personType").value = foundPerson.tipoPersona || "";
-      $("personPhone").value = foundPerson.telefono || "";
-
-      msg(
-        "personStatus",
-        "Persona encontrada. Puedes actualizar los datos al guardar.",
-        "success"
-      );
-
-    } else {
-
-      foundPerson = null;
-
-      $("personName").value = "";
-      $("personCompany").value = "";
-      $("personType").value = "";
-      $("personPhone").value = "";
-
-      msg(
-        "personStatus",
-        "No existe. Completa los datos para agregarla a la base compartida.",
-        "success"
-      );
-
+    if(snap&&snap.exists()){
+      foundPerson={id:snap.id,...snap.data()};
+      $("personName").value=foundPerson.nombre||""; $("personCompany").value=foundPerson.empresa||"";
+      $("personType").value=foundPerson.tipoPersona||""; $("personPhone").value=foundPerson.telefono||"";
+      $("personName").classList.add("field-found");
+      msg("personStatus","Registro localizado. Puedes revisar o actualizar sus datos al guardar.","success");
+      toast(`Persona encontrada: ${foundPerson.nombre||"registro localizado"}. Datos cargados correctamente.`,"success");
+    }else{
+      foundPerson=null; $("personName").value=""; $("personCompany").value=""; $("personType").value=""; $("personPhone").value="";
+      $("personName").classList.remove("field-found");
+      msg("personStatus","No hay coincidencias. Completa los datos para crear el registro de esta persona.","warning");
+      toast("No encontramos a esta persona. Puedes completar sus datos y continuar con el registro.","warning"); $("personName").focus();
     }
-
-  } catch (e) {
-
-    console.error("[PERSONAS] Buscar:", e);
-
-    msg(
-      "personStatus",
-      `Error al buscar (${e.code || ""}): ${e.message}`,
-      "error"
-    );
-
-  }
-
+  }catch(e){
+    console.error("[PERSONAS] Buscar:",e);
+    msg("personStatus","No fue posible consultar la base de personas. Verifica la conexión e inténtalo de nuevo.","error");
+    toast(`No se pudo completar la búsqueda${e.code?` (${e.code})`:""}. ${e.message||"Inténtalo nuevamente."}`,"error");
+  }finally{button.disabled=false;button.classList.remove("is-searching");button.innerHTML=originalLabel;}
 }
 
-// ==========================================
 // FORMULARIO DE CONSTANCIAS
 // ==========================================
 
