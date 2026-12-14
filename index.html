@@ -136,7 +136,7 @@
           <div class="form-grid">
             <div class="field"><label>Nombre completo *</label><input id="personName" required placeholder="Nombre completo"></div>
             <div class="field"><label>Empresa *</label><input id="personCompany" required placeholder="Empresa o institución"></div>
-            <div class="field"><label>Tipo de persona *</label><select id="personType"><option value="">Seleccionar...</option><option>Paciente</option><option>Acompañante</option><option>Otro</option></select></div>
+            <div class="field"><label>Tipo de persona <span class="optional">(opcional)</span></label><select id="personType"><option value="">Seleccionar...</option><option>Paciente</option><option>Acompañante</option><option>Otro</option></select></div>
             <div class="field"><label>Teléfono <span class="optional">(opcional)</span></label><input id="personPhone" placeholder="Número de teléfono"></div>
           </div>
           <div class="companion-panel">
@@ -272,6 +272,15 @@
     </main>
   </div>
 
+  <section id="syncQueuePanel" class="sync-queue-panel hidden" aria-live="polite">
+    <div class="sync-queue-title"><strong>Estado de sincronización</strong><span id="syncQueueCounts">0 pendientes</span></div>
+    <div class="sync-queue-bar"><span id="syncQueueProgress"></span></div>
+    <p id="syncQueueMessage">Los registros se enviarán a Firebase en segundo plano.</p>
+    <div class="sync-queue-actions">
+      <button id="syncQueueRetry" class="btn tiny secondary" type="button">Reintentar</button>
+      <button id="syncQueueSendDuplicates" class="btn tiny primary hidden" type="button">Confirmar y enviar duplicados</button>
+    </div>
+  </section>
   <div id="duplicateModal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-head"><span class="warning-icon">!</span><div><h3>Constancias anteriores encontradas</h3><p>Esta persona ya tiene registros en este centro durante la fecha seleccionada.</p></div></div>
@@ -279,7 +288,17 @@
       <div class="modal-actions"><button id="cancelDuplicate" class="btn ghost">Revisar registro</button><button id="continueDuplicate" class="btn primary">Continuar con nueva constancia</button></div>
     </div>
   </div>
-  <div id="toast" class="toast hidden"></div>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script> <script type="module" src="./app.js?v=20261211-22"></script>
+  <div id="validationModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="validationTitle">
+    <div class="modal-card validation-card">
+      <div class="validation-icon">!</div>
+      <h3 id="validationTitle">Revisa los datos obligatorios</h3>
+      <p id="validationMessage">Completa los campos señalados antes de guardar.</p>
+      <div class="modal-actions">
+        <button id="closeValidationModal" class="btn primary" type="button">Entendido</button>
+      </div>
+    </div>
+  </div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script> <script type="module" src="./app.js?v=20261213-stage1-toasts"></script>
 </body>
 </html>

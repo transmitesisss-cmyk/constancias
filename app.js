@@ -14,6 +14,7 @@ import {
   getDoc,
   getDocs,
   setDoc,
+  writeBatch,
   addDoc,
   updateDoc,
   deleteDoc,
@@ -35,6 +36,10 @@ function finishAuthLoading() {
 }
 
 let currentUser = null;
+let syncQueueItems = [];
+let syncQueueBusy = false;
+let syncQueueKey = "";
+
 let currentCentre = null;
 let isAdmin = false;
 let foundPerson = null;
@@ -63,14 +68,34 @@ const msg = (id, text, type = "") => {
   }
 };
 
-const toast = text => {
+let toastTimer = null;
+const toast = (text, type = "info") => {
   const e = $("toast");
-  if (e) {
-    e.textContent = text;
-    e.classList.remove("hidden");
-    setTimeout(() => e.classList.add("hidden"), 3200);
-  }
+  if (!e) return;
+  e.textContent = text;
+  e.className = `toast toast-${type}`;
+  e.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => e.classList.add("hidden"), 4200);
 };
+
+function showValidationModal(message) {
+  const modal = $("validationModal");
+  if (!modal) {
+    toast(message, "warning");
+    return;
+  }
+  $("validationMessage").textContent = message;
+  modal.classList.remove("hidden");
+}
+
+$("closeValidationModal").addEventListener("click", () => {
+  $("validationModal").classList.add("hidden");
+});
+
+$("validationModal").addEventListener("click", e => {
+  if (e.target === $("validationModal")) $("validationModal").classList.add("hidden");
+});
 
 const esc = s =>
   String(s ?? "").replace(/[&<>"']/g, c => ({
@@ -160,6 +185,10 @@ onAuthStateChanged(auth, async user => {
       id: centreSnap.id,
       ...centreSnap.data()
     };
+
+    syncQueueKey = `isss_queue_${currentCentre.centroId || currentCentre.id}`;
+    loadSyncQueue();
+    renderSyncQueue();
 
     console.info("[INICIO] Centro validado:", currentCentre);
 
@@ -270,6 +299,7 @@ onAuthStateChanged(auth, async user => {
     }
 
     console.info("[INICIO] Acceso completado.");
+    processSyncQueue();
     finishAuthLoading();
 
   } catch (e) {
@@ -852,11 +882,22 @@ async function searchPerson() {
 
   try {
 
-    const snap = await getDoc(
-      doc(db, "personas", idKey(raw))
-    );
+    let snap = null;
+    const normalizedKey = idKey(raw);
+    if (/^[0-9-]+$/.test(raw)) {
+      snap = await getDoc(doc(db, "personas", normalizedKey));
+    } else {
+      const peopleSnap = await getDocs(collection(db, "personas"));
+      const searchTerm = norm(raw);
+      const matches = peopleSnap.docs.filter(d => norm(d.data().nombre || "").includes(searchTerm));
+      if (matches.length === 1) snap = matches[0];
+      else if (matches.length > 1) {
+        msg("personStatus", `Hay ${matches.length} coincidencias. Usa el buscador de Personas para elegir el registro exacto por DUI.`, "error");
+        return;
+      }
+    }
 
-    if (snap.exists()) {
+    if (snap && snap.exists()) {
 
       foundPerson = {
         id: snap.id,
@@ -919,7 +960,7 @@ function readForm() {
 
     empresa: $("personCompany").value.trim(),
 
-    tipoPersona: $("personType").value,
+    tipoPersona: $("personType").value || "No especificado",
 
     telefono: $("personPhone").value.trim(),
 
@@ -956,7 +997,6 @@ function readForm() {
     "duiAfiliacion",
     "nombre",
     "empresa",
-    "tipoPersona",
     "fecha",
     "horaEntrada",
     "quienEntregoId"
@@ -981,83 +1021,47 @@ function readForm() {
   return v;
 }
 
-$("saveConstancia").addEventListener("click", async () => {
-
+$("saveConstancia").addEventListener("click", () => {
   try {
-
-    if (!currentUser || !currentCentre) {
-      throw new Error("Sesión o centro no identificado.");
-    }
-
+    if (!currentUser || !currentCentre) throw new Error("Sesión o centro no identificado.");
     const v = readForm();
-
     const pkey = idKey(v.duiAfiliacion);
+    if (!pkey) throw new Error("DUI o afiliación inválido.");
 
-    if (!pkey) {
-      throw new Error("DUI o afiliación inválido.");
-    }
+    const item = {
+      queueId: `${Date.now()}_${Math.random().toString(36).slice(2,10)}`,
+      constanciaId: doc(collection(db, "constancias")).id,
+      personKey: pkey,
+      personExists: !!foundPerson,
+      data: v,
+      centreId: centreId(),
+      centreName: currentCentre.nombre || "",
+      centreEmail: currentUser.email || "",
+      userId: currentUser.uid,
+      status: "pending",
+      error: "",
+      createdAt: new Date().toISOString()
+    };
 
-    await setDoc(
-      doc(db, "personas", pkey),
-      {
+    const updated = [...syncQueueItems, item];
+    localStorage.setItem(syncQueueKey, JSON.stringify(updated));
+    syncQueueItems = updated;
+    renderSyncQueue();
 
-        duiAfiliacion: v.duiAfiliacion,
-        nombre: v.nombre,
-        empresa: v.empresa,
-        tipoPersona: v.tipoPersona,
-        telefono: v.telefono,
-
-        activo: true,
-
-        actualizadoEn: serverTimestamp(),
-
-        ...(foundPerson
-          ? {}
-          : {
-              creadoEn: serverTimestamp(),
-              creadoPor: currentUser.uid
-            })
-
-      },
-      { merge: true }
-    );
-
-    const duplicateQ = query(
-      collection(db, "constancias"),
-      where("centroId", "==", centreId())
-    );
-    const duplicateSnap = await getDocs(duplicateQ);
-    const duplicateDocs = duplicateSnap.docs
-      .filter(d => d.data().personaKey === pkey && d.data().fecha === v.fecha)
-      .sort((a, b) => (b.data().creadoEn?.toMillis?.() || 0) - (a.data().creadoEn?.toMillis?.() || 0));
-
-    if (!pendingDuplicate && duplicateDocs.length > 0) {
-
-      pendingDuplicate = {
-        v,
-        pkey,
-        personId: pkey,
-        duplicates: duplicateDocs.map(d => ({
-          id: d.id,
-          ...d.data()
-        }))
-      };
-
-      showDuplicate(pendingDuplicate);
-
-      return;
-    }
-
-    await writeConstancia(v, pkey);
-
+    clearForm(false);
+    msg("saveMessage", "Constancia recibida y guardada en la cola local. Puedes registrar la siguiente.", "success");
+    toast("Añadida a la cola. Puedes continuar con la siguiente persona.");
+    processSyncQueue();
   } catch (e) {
-
-    console.error("[CONSTANCIAS] Guardar:", e);
-
-    msg("saveMessage", e.message, "error");
-
+    console.error("[COLA] No se pudo agregar el registro:", e);
+    const message = e.message || "Revisa los datos del formulario.";
+    msg("saveMessage", message, "error");
+    if (/Completa|obligatorio|inválido|Selecciona|Fecha inválida|parentesco/i.test(message)) {
+      showValidationModal(message);
+    } else {
+      toast(`No se pudo agregar la constancia: ${message}`, "error");
+    }
   }
-
 });
 
 // ==========================================
@@ -1098,71 +1102,175 @@ $("cancelDuplicate").addEventListener("click", () => {
 
 });
 
-$("continueDuplicate").addEventListener("click", async () => {
-
-  if (!pendingDuplicate) return;
-
-  const p = pendingDuplicate;
-
-  pendingDuplicate = null;
-
-  $("duplicateModal").classList.add("hidden");
-
-  try {
-
-    await writeConstancia(p.v, p.pkey);
-
-  } catch (e) {
-
-    console.error("[CONSTANCIAS] Continuar duplicado:", e);
-
-    msg("saveMessage", e.message, "error");
-
-  }
-
-});
-
 // ==========================================
 // GUARDAR CONSTANCIA
 // ==========================================
 
-async function writeConstancia(v, pkey) {
-
-  await addDoc(collection(db, "constancias"), {
-
-    ...v,
-
-    personaKey: pkey,
-
-    personaId: pkey,
-
-    centroId: centreId(),
-
-    centroNombre: currentCentre.nombre,
-
-    correoCentro: currentUser.email,
-
-    creadoPor: currentUser.uid,
-
-    creadoEn: serverTimestamp(),
-
-    estado: "emitida"
-
-  });
-
-  msg(
-    "saveMessage",
-    "Constancia guardada correctamente.",
-    "success"
-  );
-
-  toast("Constancia registrada.");
-
-  $("historyDate").value = v.fecha;
-
-  clearForm(false);
-
+function loadSyncQueue() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(syncQueueKey) || "[]");
+    syncQueueItems = Array.isArray(saved) ? saved : [];
+    // Recuperar envíos interrumpidos al cerrar o recargar el navegador.
+    syncQueueItems.forEach(x => { if (x.status === "sending") x.status = "pending"; });
+    persistSyncQueue();
+  } catch (e) {
+    console.error("[COLA] No se pudo leer la cola:", e);
+    syncQueueItems = [];
+  }
 }
+
+function persistSyncQueue() {
+  try {
+    localStorage.setItem(syncQueueKey, JSON.stringify(syncQueueItems));
+    return true;
+  } catch (e) {
+    console.error("[COLA] No se pudo guardar localmente:", e);
+    msg("saveMessage", "El navegador no pudo conservar la cola. No cierres esta pestaña y revisa el almacenamiento.", "error");
+    return false;
+  }
+}
+
+function renderSyncQueue() {
+  const panel = $("syncQueuePanel");
+  if (!panel) return;
+  const pending = syncQueueItems.filter(x => ["pending","sending","error","duplicate"].includes(x.status)).length;
+  const done = syncQueueItems.filter(x => x.status === "done").length;
+  const errors = syncQueueItems.filter(x => x.status === "error").length;
+  const duplicates = syncQueueItems.filter(x => x.status === "duplicate").length;
+  panel.classList.toggle("hidden", syncQueueItems.length === 0);
+  $("syncQueueCounts").textContent = `${pending} pendientes · ${done} sincronizadas`;
+  $("syncQueueProgress").style.width = syncQueueItems.length
+    ? `${Math.round(done / syncQueueItems.length * 100)}%` : "0%";
+  let message = syncQueueBusy ? "Sincronizando registros con Firebase…" : "Los registros pendientes están conservados en este navegador.";
+  if (!navigator.onLine) message = "Sin conexión. Los registros permanecen en la cola local.";
+  if (errors) message = `${errors} registro(s) necesitan reintento.`;
+  if (duplicates) message = `${duplicates} posible(s) duplicado(s). Confirma si deseas enviarlos también.`;
+  if (!pending && done) message = "Todos los registros de esta cola fueron confirmados por Firebase.";
+  $("syncQueueMessage").textContent = message;
+  $("syncQueueRetry").disabled = syncQueueBusy || !navigator.onLine || (!errors && !pending);
+  $("syncQueueSendDuplicates").classList.toggle("hidden", duplicates === 0);
+  $("syncQueueSendDuplicates").disabled = syncQueueBusy || !navigator.onLine;
+}
+
+async function processSyncQueue() {
+  if (syncQueueBusy || !currentUser || !currentCentre || !navigator.onLine) {
+    renderSyncQueue();
+    return;
+  }
+  syncQueueBusy = true;
+  renderSyncQueue();
+  try {
+    while (navigator.onLine) {
+      const item = syncQueueItems.find(x => x.status === "pending");
+      if (!item) break;
+      item.status = "sending";
+      persistSyncQueue();
+      renderSyncQueue();
+
+      try {
+        // Consulta acotada por centro, persona y fecha para detectar duplicados.
+        const duplicateQuery = query(
+          collection(db, "constancias"),
+          where("centroId", "==", item.centreId),
+          where("personaKey", "==", item.personKey),
+          where("fecha", "==", item.data.fecha)
+        );
+        const duplicateSnap = await getDocs(duplicateQuery);
+        if (!item.forceDuplicate && !duplicateSnap.empty) {
+          item.status = "duplicate";
+          item.error = "Ya hay una constancia de esta persona en esta fecha.";
+          item.duplicatesFound = duplicateSnap.size;
+          persistSyncQueue();
+          renderSyncQueue();
+          continue;
+        }
+
+        const batch = writeBatch(db);
+        const personRef = doc(db, "personas", item.personKey);
+        const constanciaRef = doc(db, "constancias", item.constanciaId);
+        const v = item.data;
+        batch.set(personRef, {
+          duiAfiliacion: v.duiAfiliacion,
+          nombre: v.nombre,
+          empresa: v.empresa,
+          tipoPersona: v.tipoPersona || "No especificado",
+          telefono: v.telefono || "",
+          activo: true,
+          actualizadoEn: serverTimestamp(),
+          ...(!item.personExists ? { creadoEn: serverTimestamp(), creadoPor: item.userId } : {})
+        }, { merge: true });
+        batch.set(constanciaRef, {
+          ...v,
+          personaKey: item.personKey,
+          personaId: item.personKey,
+          centroId: item.centreId,
+          centroNombre: item.centreName,
+          correoCentro: item.centreEmail,
+          creadoPor: item.userId,
+          creadoEn: serverTimestamp(),
+          estado: "emitida"
+        });
+        await batch.commit();
+        item.status = "done";
+        item.error = "";
+        item.syncedAt = new Date().toISOString();
+        persistSyncQueue();
+        renderSyncQueue();
+        toast(`Constancia de ${v.nombre} sincronizada en Firebase.`, "success");
+      } catch (e) {
+        console.error("[COLA] Error sincronizando:", e);
+        item.status = "error";
+        item.error = e?.code === "resource-exhausted"
+          ? "Cuota de Firebase agotada. Sigue pendiente en este navegador."
+          : (e.message || "Error de sincronización.");
+        persistSyncQueue();
+        renderSyncQueue();
+        toast(`No se pudo sincronizar ${item.data?.nombre || "la constancia"}: ${item.error}`, "error");
+        break;
+      }
+    }
+  } finally {
+    syncQueueBusy = false;
+    persistSyncQueue();
+    renderSyncQueue();
+  }
+}
+
+$("syncQueueRetry").addEventListener("click", () => {
+  syncQueueItems.forEach(x => { if (x.status === "error") x.status = "pending"; });
+  persistSyncQueue();
+  toast("Reintentando sincronización de registros pendientes.", "info");
+  processSyncQueue();
+});
+
+$("syncQueueSendDuplicates").addEventListener("click", () => {
+  const count = syncQueueItems.filter(x => x.status === "duplicate").length;
+  if (!count || !confirm(`Se encontraron ${count} posible(s) duplicado(s). ¿Deseas guardar también estas constancias?`)) return;
+  syncQueueItems.forEach(x => {
+    if (x.status === "duplicate") {
+      x.status = "pending";
+      x.forceDuplicate = true;
+    }
+  });
+  persistSyncQueue();
+  processSyncQueue();
+});
+
+window.addEventListener("online", () => {
+  syncQueueItems.forEach(x => {
+    if (x.status === "error" && /quota|network|offline|unavailable/i.test(x.error || "")) x.status = "pending";
+  });
+  persistSyncQueue();
+  processSyncQueue();
+});
+window.addEventListener("offline", () => {
+  renderSyncQueue();
+  if (syncQueueItems.some(x => ["pending","sending","error"].includes(x.status))) {
+    toast("Sin conexión. Los registros nuevos quedarán pendientes en este navegador.", "warning");
+  }
+});
+window.addEventListener("online", () => toast("Conexión recuperada. Reanudando sincronización.", "success"));
+window.addEventListener("beforeunload", persistSyncQueue);
 
 function clearForm(clearMsg = true) {
 
