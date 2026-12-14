@@ -432,3 +432,48 @@ hr,.divider{border-color:rgba(21,145,234,.14)!important}
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* Toast compacto · edición premium */
+.toast{
+ width:min(350px,calc(100vw - 28px))!important;
+ min-height:0!important;
+ padding:12px 14px 15px!important;
+ gap:10px!important;
+ top:18px!important;right:18px!important;
+ border-radius:15px!important;
+ border:1px solid rgba(255,255,255,.96)!important;
+ box-shadow:0 14px 38px rgba(5,52,91,.17),0 3px 10px rgba(21,145,234,.08)!important;
+ background:rgba(255,255,255,.91)!important;
+ backdrop-filter:blur(22px) saturate(1.45)!important;
+ -webkit-backdrop-filter:blur(22px) saturate(1.45)!important;
+}
+.toast:after{
+ content:"";position:absolute;inset:0 auto 0 0;width:3px;
+ background:linear-gradient(180deg,#65c5ff,#1591EA);
+ border-radius:15px 0 0 15px;pointer-events:none;
+}
+.toast-icon{
+ width:32px!important;height:32px!important;flex:0 0 32px!important;
+ border-radius:10px!important;font-size:16px!important;
+ box-shadow:0 4px 12px rgba(21,145,234,.10),inset 0 1px rgba(255,255,255,.95)!important;
+}
+.toast-content{gap:2px!important}
+.toast-title{font-size:12px!important;font-weight:800!important;letter-spacing:.01em}
+.toast-message{font-size:12px!important;line-height:1.38!important;color:#60758a!important}
+.toast-progress{height:2px!important;opacity:.9}
+.toast-success{border-left:1px solid rgba(22,160,91,.18)!important}
+.toast-success:after{background:linear-gradient(180deg,#61d69b,#15945b)}
+.toast-warning{border-left:1px solid rgba(217,154,32,.2)!important}
+.toast-warning:after{background:linear-gradient(180deg,#ffd77a,#d99a20)}
+.toast-error{border-left:1px solid rgba(214,66,66,.2)!important}
+.toast-error:after{background:linear-gradient(180deg,#ff9b9b,#d64242)}
+.toast-info{border-left:1px solid rgba(21,145,234,.2)!important}
+.toast-info:after{background:linear-gradient(180deg,#72caff,#0876c8)}
+.toast-leaving{animation:toastMiniOut .22s ease forwards!important}
+@keyframes toastMiniOut{to{opacity:0;transform:translate3d(12px,-5px,0) scale(.98)}}
+@media(max-width:600px){
+ .toast{top:10px!important;right:10px!important;width:min(330px,calc(100vw - 20px))!important;padding:11px 12px 14px!important}
+ .toast-icon{width:30px!important;height:30px!important;flex-basis:30px!important}
+ .toast-message{font-size:11.5px!important}
+}
