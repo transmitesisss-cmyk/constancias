@@ -1739,7 +1739,6 @@ function printRecord(d) {
       <div class="foot">
         ____________________________<br>
         ${esc(d.quienEntrego)}<br><br>
-        <small>by: Marcenaro</small>
       </div>
 
       <script>
