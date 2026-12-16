@@ -264,6 +264,7 @@ onAuthStateChanged(auth, async user => {
       .classList.remove("hidden");
 
     $("issueDate").value = today();
+    $("exitDate").value = today();
 
     suggestExit();
 
@@ -1321,6 +1322,7 @@ function clearForm(clearMsg = true) {
   $("staffSelect").value = "";
 
   $("issueDate").value = today();
+  $("exitDate").value = today();
   $("exitTime").value = "";
   updateTimeAmPm("exitTime");
 
