@@ -39,6 +39,8 @@ let currentUser = null;
 let syncQueueItems = [];
 let syncQueueBusy = false;
 let syncQueueKey = "";
+let syncPanelHideTimer = null;
+let syncPanelManuallyOpened = false;
 
 let currentCentre = null;
 let isAdmin = false;
@@ -69,13 +71,6 @@ const msg = (id, text, type = "") => {
 };
 
 let toastTimer = null;
-let toastCloseTimer = null;
-const closeToast = () => {
-  const e = $("toast"); if (!e || e.classList.contains("hidden")) return;
-  clearTimeout(toastTimer); clearTimeout(toastCloseTimer);
-  e.classList.add("toast-leaving");
-  toastCloseTimer = setTimeout(() => { e.classList.add("hidden"); e.classList.remove("toast-leaving"); }, 240);
-};
 const toast = (text, type = "info") => {
   const e = $("toast"); if (!e) return;
   const config={success:["✓","Listo"],error:["!","Ocurrió un problema"],warning:["⚠","Atención"],info:["i","Información"]};
@@ -84,14 +79,10 @@ const toast = (text, type = "info") => {
   const content=document.createElement("span"); content.className="toast-content";
   const heading=document.createElement("strong"); heading.className="toast-title"; heading.textContent=title;
   const body=document.createElement("span"); body.className="toast-message"; body.textContent=String(text??"");
-  const close=document.createElement("button"); close.className="toast-close"; close.type="button"; close.textContent="×";
-  close.setAttribute("aria-label","Cerrar notificación"); close.title="Cerrar";
-  close.addEventListener("click", closeToast);
   const progress=document.createElement("span"); progress.className="toast-progress";
-  content.append(heading,body); e.append(icon,content,close,progress);
+  content.append(heading,body); e.append(icon,content,progress);
   e.className=`toast toast-${type}`; e.setAttribute("role",type==="error"?"alert":"status"); e.classList.remove("hidden");
-  clearTimeout(toastTimer); clearTimeout(toastCloseTimer);
-  toastTimer=setTimeout(closeToast,5000);
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>{e.classList.add("toast-leaving");setTimeout(()=>{e.classList.add("hidden");e.classList.remove("toast-leaving");},260);},4600);
 };
 
 function showValidationModal(message) {
@@ -1106,25 +1097,52 @@ function persistSyncQueue() {
 
 function renderSyncQueue() {
   const panel = $("syncQueuePanel");
+  const reopen = $("syncQueueReopen");
   if (!panel) return;
   const pending = syncQueueItems.filter(x => ["pending","sending","error","duplicate"].includes(x.status)).length;
   const done = syncQueueItems.filter(x => x.status === "done").length;
   const errors = syncQueueItems.filter(x => x.status === "error").length;
   const duplicates = syncQueueItems.filter(x => x.status === "duplicate").length;
-  panel.classList.toggle("hidden", syncQueueItems.length === 0);
+  const completed = syncQueueItems.length > 0 && pending === 0 && done > 0 && !syncQueueBusy && !errors && !duplicates;
   $("syncQueueCounts").textContent = `${pending} pendientes · ${done} sincronizadas`;
-  $("syncQueueProgress").style.width = syncQueueItems.length
-    ? `${Math.round(done / syncQueueItems.length * 100)}%` : "0%";
+  $("syncQueueProgress").style.width = syncQueueItems.length ? `${Math.round(done / syncQueueItems.length * 100)}%` : "0%";
   let message = syncQueueBusy ? "Sincronizando registros con Firebase…" : "Los registros pendientes están conservados en este navegador.";
   if (!navigator.onLine) message = "Sin conexión. Los registros permanecen en la cola local.";
   if (errors) message = `${errors} registro(s) necesitan reintento.`;
   if (duplicates) message = `${duplicates} posible(s) duplicado(s). Confirma si deseas enviarlos también.`;
-  if (!pending && done) message = "Todos los registros de esta cola fueron confirmados por Firebase.";
+  if (completed) message = "¡Sincronización completada! Todos los registros fueron confirmados por Firebase.";
   $("syncQueueMessage").textContent = message;
   $("syncQueueRetry").disabled = syncQueueBusy || !navigator.onLine || (!errors && !pending);
   $("syncQueueSendDuplicates").classList.toggle("hidden", duplicates === 0);
   $("syncQueueSendDuplicates").disabled = syncQueueBusy || !navigator.onLine;
+  if (pending > 0 || syncQueueBusy || errors || duplicates) {
+    if (syncPanelHideTimer) clearTimeout(syncPanelHideTimer);
+    syncPanelHideTimer = null;
+    syncPanelManuallyOpened = false;
+    panel.classList.remove("hidden");
+    if (reopen) reopen.classList.add("hidden");
+  } else if (completed) {
+    if (!syncPanelManuallyOpened && !syncPanelHideTimer && !panel.classList.contains("hidden")) {
+      syncPanelHideTimer = setTimeout(() => {
+        panel.classList.add("hidden");
+        if (reopen) { reopen.textContent = "✓ Sincronizado"; reopen.classList.remove("hidden"); }
+        syncPanelHideTimer = null;
+      }, 3000);
+    }
+    if (reopen) reopen.textContent = "✓ Sincronizado";
+  } else {
+    panel.classList.add("hidden");
+    if (reopen) reopen.classList.add("hidden");
+  }
 }
+
+$("syncQueueReopen")?.addEventListener("click", () => {
+  if (syncPanelHideTimer) clearTimeout(syncPanelHideTimer);
+  syncPanelHideTimer = null;
+  syncPanelManuallyOpened = true;
+  $("syncQueuePanel")?.classList.remove("hidden");
+  $("syncQueueReopen")?.classList.add("hidden");
+});
 
 async function processSyncQueue() {
   if (syncQueueBusy || !currentUser || !currentCentre || !navigator.onLine) {
@@ -1750,6 +1768,7 @@ function printRecord(d) {
       <div class="foot">
         ____________________________<br>
         ${esc(d.quienEntrego)}<br><br>
+        <small>by: Marcenaro</small>
       </div>
 
       <script>
