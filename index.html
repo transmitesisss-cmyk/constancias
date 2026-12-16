@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#1591EA">
   <title>ISSS · Atención al Usuario</title>
-  <link rel="stylesheet" href="./styles.css?v=20261216-beta-constancia">
+  <link rel="stylesheet" href="./styles.css?v=20261215-selected-reasons">
 
 <style id="reason-picker-hotfix">
 /* Selector de motivos: estilos críticos embebidos para evitar caché de GitHub Pages */
@@ -114,7 +114,6 @@
         <button class="nav-item" data-view="historial">▤ Historial</button>
         <button class="nav-item" data-view="personas">♙ Personas</button>
         <button class="nav-item" data-view="admin">⚙ Administración</button>
-        <button class="nav-item beta-nav" data-view="beta">✦ BETA · Nueva constancia</button>
       </nav>
       <div class="side-bottom">
         <div id="centreLabel" class="centre-label">Centro no identificado</div>
@@ -270,77 +269,6 @@
           </div>
         </div>
       </section>
-      <section id="view-beta" class="view hidden">
-        <div class="section-heading">
-          <div><h3>✦ Nueva constancia · BETA</h3><p>Completa digitalmente el formato de permanencia que normalmente se llena a mano.</p></div>
-          <span class="pill amber">Módulo independiente</span>
-        </div>
-        <div class="notice"><b>Importante:</b> esta herramienta coloca los datos sobre una imagen para imprimir. La firma y el sello deben agregarse físicamente por el personal autorizado. La imagen y los datos no se envían a Firebase.</div>
-        <div class="panel beta-controls">
-          <div class="panel-title"><span class="step">01</span><div><b>Imagen del formulario</b><small>Se carga una plantilla inicial. También puedes subir una fotografía o escaneo propio.</small></div></div>
-          <div class="beta-upload-row">
-            <label class="btn secondary" for="betaTemplateUpload">Subir imagen del formulario</label>
-            <input id="betaTemplateUpload" type="file" accept="image/*" hidden>
-            <button id="betaResetTemplate" class="btn ghost" type="button">Restaurar plantilla ISSS</button>
-            <span id="betaTemplateName" class="message">Plantilla ISSS cargada</span>
-          </div>
-
-          <div class="beta-ocr-panel">
-            <div class="beta-ocr-heading"><div><b>✦ Reconocer datos de la fotografía</b><small>Lee el texto impreso y manuscrito e intenta completar los campos automáticamente.</small></div><span class="beta-ocr-tag">OCR</span></div>
-            <button id="betaReadImage" class="btn primary" type="button">✦ Leer datos de esta imagen</button>
-            <div id="betaOcrStatus" class="beta-ocr-status" role="status" aria-live="polite">Sube una fotografía de una constancia ya llenada y pulsa “Leer datos”.</div>
-            <div class="beta-ocr-progress hidden" id="betaOcrProgress"><span id="betaOcrProgressBar"></span></div>
-            <small class="beta-ocr-warning">El reconocimiento de escritura a mano puede cometer errores. Revisa y corrige todos los campos antes de imprimir.</small>
-          </div>
-          <div class="beta-image-tools">
-            <div class="beta-tool-title"><b>Ajustar fotografía</b><small>Gira la imagen y corrige el encuadre. Los cambios también se aplican al imprimir y descargar.</small></div>
-            <div class="beta-tool-buttons">
-              <button id="betaRotateLeft" class="btn ghost" type="button">↶ Girar 90°</button>
-              <button id="betaRotateRight" class="btn ghost" type="button">↷ Girar 90°</button>
-              <button id="betaResetImage" class="btn ghost" type="button">Restablecer ajuste</button>
-            </div>
-            <div class="beta-adjust-grid">
-              <label>Zoom <output id="betaZoomValue">100%</output><input id="betaZoom" type="range" min="100" max="180" value="100" step="1"></label>
-              <label>Horizontal <output id="betaXValue">0</output><input id="betaImageX" type="range" min="-30" max="30" value="0" step="1"></label>
-              <label>Vertical <output id="betaYValue">0</output><input id="betaImageY" type="range" min="-30" max="30" value="0" step="1"></label>
-            </div>
-          </div>
-        </div>
-        <div class="panel">
-          <div class="panel-title"><span class="step">02</span><div><b>Datos para la constancia</b><small>Los campos se reflejan inmediatamente sobre el documento.</small></div></div>
-          <div class="form-grid beta-fields">
-            <div class="field"><label for="betaName">Nombre completo *</label><input id="betaName" placeholder="Nombre de la persona"></div>
-            <div class="field"><label for="betaAffiliation">N.º de afiliación *</label><input id="betaAffiliation" maxlength="10" placeholder="Número de afiliación"></div>
-            <div class="field"><label for="betaDate">Fecha *</label><input id="betaDate" type="date"></div>
-            <div class="field"><label for="betaCompany">Empresa *</label><input id="betaCompany" placeholder="Empresa o institución"></div>
-            <div class="field"><label for="betaEntry">Hora de entrada *</label><input id="betaEntry" type="time"></div>
-            <div class="field"><label for="betaExit">Hora de salida *</label><input id="betaExit" type="time"></div>
-            <div class="field"><label for="betaReason">Motivo *</label><input id="betaReason" placeholder="Motivo de permanencia"></div>
-            <div class="field"><label for="betaResponsible">Nombre del responsable *</label><input id="betaResponsible" placeholder="Nombre de quien autoriza"></div>
-          </div>
-        </div>
-        <div class="panel">
-          <div class="beta-preview-head"><div><b>03 · Vista previa</b><small>Revisa la ubicación de los datos antes de imprimir.</small></div><span class="pill blue">Formato horizontal</span></div>
-          <div id="betaDocument" class="beta-document">
-            <img id="betaDocumentImage" src="./plantilla-constancia.webp" alt="Plantilla de constancia de permanencia">
-            <div class="beta-overlay beta-name" data-field="betaName"></div>
-            <div class="beta-overlay beta-affiliation" data-field="betaAffiliation"></div>
-            <div class="beta-overlay beta-date" data-field="betaDate"></div>
-            <div class="beta-overlay beta-company" data-field="betaCompany"></div>
-            <div class="beta-overlay beta-entry" data-field="betaEntry"></div>
-            <div class="beta-overlay beta-exit" data-field="betaExit"></div>
-            <div class="beta-overlay beta-reason" data-field="betaReason"></div>
-            <div class="beta-overlay beta-responsible" data-field="betaResponsible"></div>
-          </div>
-          <div class="form-actions beta-actions">
-            <button id="betaPrint" class="btn primary" type="button">Imprimir constancia</button>
-            <button id="betaDownload" class="btn secondary" type="button">Descargar imagen</button>
-            <button id="betaClear" class="btn ghost" type="button">Limpiar campos</button>
-          </div>
-          <p id="betaMessage" class="message">La firma y el sello quedan libres para su validación física.</p>
-        </div>
-      </section>
-
       <footer>ISSS · Atención al Usuario <span>Versión Beta 1 · GitHub Pages + Firebase</span></footer>
     <div class="creator-signature"><span class="creator-mark">M</span><span><strong>by: MARCENARO</strong></span></div>
     </main>
@@ -374,6 +302,6 @@
     </div>
   </div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>\n  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script> <script type="module" src="./app.js?v=20261216-beta-constancia"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script> <script type="module" src="./app.js?v=20261214-search-toast-motion"></script>
 </body>
 </html>
