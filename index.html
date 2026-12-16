@@ -284,6 +284,20 @@
             <button id="betaResetTemplate" class="btn ghost" type="button">Restaurar plantilla ISSS</button>
             <span id="betaTemplateName" class="message">Plantilla ISSS cargada</span>
           </div>
+
+          <div class="beta-image-tools">
+            <div class="beta-tool-title"><b>Ajustar fotografía</b><small>Gira la imagen y corrige el encuadre. Los cambios también se aplican al imprimir y descargar.</small></div>
+            <div class="beta-tool-buttons">
+              <button id="betaRotateLeft" class="btn ghost" type="button">↶ Girar 90°</button>
+              <button id="betaRotateRight" class="btn ghost" type="button">↷ Girar 90°</button>
+              <button id="betaResetImage" class="btn ghost" type="button">Restablecer ajuste</button>
+            </div>
+            <div class="beta-adjust-grid">
+              <label>Zoom <output id="betaZoomValue">100%</output><input id="betaZoom" type="range" min="100" max="180" value="100" step="1"></label>
+              <label>Horizontal <output id="betaXValue">0</output><input id="betaImageX" type="range" min="-30" max="30" value="0" step="1"></label>
+              <label>Vertical <output id="betaYValue">0</output><input id="betaImageY" type="range" min="-30" max="30" value="0" step="1"></label>
+            </div>
+          </div>
         </div>
         <div class="panel">
           <div class="panel-title"><span class="step">02</span><div><b>Datos para la constancia</b><small>Los campos se reflejan inmediatamente sobre el documento.</small></div></div>

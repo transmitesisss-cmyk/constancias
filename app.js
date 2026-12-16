@@ -1962,6 +1962,38 @@ $("peopleRows").addEventListener("click", async e => {
   const preview = document.getElementById("betaDocument");
   if (!image || !preview) return;
 
+  const adjust = { rotation: 0, zoom: 1, x: 0, y: 0 };
+  const updateImageTransform = () => {
+    image.style.transform = `translate(${adjust.x}%, ${adjust.y}%) rotate(${adjust.rotation}deg) scale(${adjust.zoom})`;
+    document.getElementById("betaZoomValue").textContent = `${Math.round(adjust.zoom*100)}%`;
+    document.getElementById("betaXValue").textContent = `${adjust.x}`;
+    document.getElementById("betaYValue").textContent = `${adjust.y}`;
+  };
+  const resetImageAdjustments = () => {
+    adjust.rotation = 0; adjust.zoom = 1; adjust.x = 0; adjust.y = 0;
+    document.getElementById("betaZoom").value = 100;
+    document.getElementById("betaImageX").value = 0;
+    document.getElementById("betaImageY").value = 0;
+    updateImageTransform();
+  };
+  document.getElementById("betaRotateLeft")?.addEventListener("click", () => {
+    adjust.rotation = (adjust.rotation - 90 + 360) % 360; updateImageTransform();
+  });
+  document.getElementById("betaRotateRight")?.addEventListener("click", () => {
+    adjust.rotation = (adjust.rotation + 90) % 360; updateImageTransform();
+  });
+  document.getElementById("betaResetImage")?.addEventListener("click", resetImageAdjustments);
+  document.getElementById("betaZoom")?.addEventListener("input", e => {
+    adjust.zoom = Number(e.target.value)/100; updateImageTransform();
+  });
+  document.getElementById("betaImageX")?.addEventListener("input", e => {
+    adjust.x = Number(e.target.value); updateImageTransform();
+  });
+  document.getElementById("betaImageY")?.addEventListener("input", e => {
+    adjust.y = Number(e.target.value); updateImageTransform();
+  });
+  updateImageTransform();
+
   const values = () => Object.fromEntries(fields.map(id => [id, document.getElementById(id)?.value || ""]));
   const formatDate = value => {
     if (!value) return "";
@@ -2007,6 +2039,7 @@ $("peopleRows").addEventListener("click", async e => {
     if (customTemplateUrl) URL.revokeObjectURL(customTemplateUrl);
     customTemplateUrl = null;
     image.src = templateDefault;
+    resetImageAdjustments();
     document.getElementById("betaTemplateUpload").value = "";
     document.getElementById("betaTemplateName").textContent = "Plantilla ISSS cargada";
   });
@@ -2051,7 +2084,7 @@ $("peopleRows").addEventListener("click", async e => {
       @page{size:landscape;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;width:100%;height:100%}
       .sheet{position:relative;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center}
       .paper{position:relative;width:min(100vw,calc(100vh * 2.084));aspect-ratio:1280/614}
-      img{width:100%;height:100%;display:block}.paper span{position:absolute;transform:translateY(-50%);font:600 1.35vw Arial,sans-serif;color:#111;white-space:nowrap;max-width:50%;overflow:hidden}
+      img{width:100%;height:100%;display:block;object-fit:fill;transform-origin:center center;transform:translate(${adjust.x}%,${adjust.y}%) rotate(${adjust.rotation}deg) scale(${adjust.zoom})}.paper span{position:absolute;transform:translateY(-50%);font:600 1.35vw Arial,sans-serif;color:#111;white-space:nowrap;max-width:50%;overflow:hidden}
       @media print{.paper{width:100vw}.paper span{font-size:1.35vw}}
     </style></head><body><div class="sheet"><div class="paper"><img src="${src}">${spans}</div></div><script>window.onload=()=>{setTimeout(()=>window.print(),350)};<\/script></body></html>`);
     printWindow.document.close();
@@ -2069,7 +2102,12 @@ $("peopleRows").addEventListener("click", async e => {
       canvas.width = img.naturalWidth || 1280;
       canvas.height = img.naturalHeight || 614;
       const ctx = canvas.getContext("2d");
-      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      ctx.save();
+      ctx.translate(canvas.width/2 + canvas.width*adjust.x/100, canvas.height/2 + canvas.height*adjust.y/100);
+      ctx.rotate(adjust.rotation*Math.PI/180);
+      ctx.scale(adjust.zoom, adjust.zoom);
+      ctx.drawImage(img,-canvas.width/2,-canvas.height/2,canvas.width,canvas.height);
+      ctx.restore();
       const coords = {
         betaName:[.148,.264], betaAffiliation:[.20,.348], betaDate:[.685,.348],
         betaCompany:[.158,.481], betaEntry:[.248,.570], betaExit:[.682,.570],
