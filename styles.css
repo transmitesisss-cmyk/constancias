@@ -486,3 +486,13 @@ hr,.divider{border-color:rgba(21,145,234,.14)!important}
 .sync-queue-reopen:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(10,54,91,.2)}
 @keyframes syncReopenIn{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(prefers-reduced-motion:reduce){.sync-queue-panel,.sync-queue-reopen{transition:none;animation:none}}
+
+/* Motivos seleccionados visibles y removibles desde el contador */
+.selected-reason-chips{display:none;flex-wrap:wrap;gap:7px;margin-top:9px}
+.selected-reason-chips.has-items{display:flex}
+.selected-reason-chip{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:6px 8px 6px 11px;border:1px solid rgba(21,145,234,.24);border-radius:999px;background:rgba(21,145,234,.08);color:#175987;font-size:12px;font-weight:600;animation:reasonChipIn .18s ease both}
+.selected-reason-chip>span:first-child{overflow-wrap:anywhere}
+.selected-reason-remove{display:grid;place-items:center;flex:0 0 20px;width:20px;height:20px;border:0;border-radius:50%;background:rgba(21,145,234,.14);color:#126db0;font-size:17px;line-height:1;cursor:pointer;padding:0;transition:background .18s,transform .18s}
+.selected-reason-remove:hover{background:rgba(220,53,69,.16);color:#c62838;transform:scale(1.1)}
+@keyframes reasonChipIn{from{opacity:0;transform:translateY(4px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.selected-reason-chip,.selected-reason-remove{animation:none;transition:none}}

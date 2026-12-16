@@ -487,8 +487,35 @@ async function loadMotives() {
   const noResults = $("reasonNoResults");
 
   const updateReasonCount = () => {
-    const count = document.querySelectorAll('input[name="reasonChoice"]:checked').length;
+    const selected = [...document.querySelectorAll('input[name="reasonChoice"]:checked')];
+    const count = selected.length;
     if (countLabel) countLabel.textContent = count ? `${count} motivo${count === 1 ? "" : "s"} seleccionado${count === 1 ? "" : "s"}` : "Ningún motivo seleccionado";
+
+    // Mostrar los motivos seleccionados como etiquetas removibles, sin borrar
+    // el motivo del catálogo del centro.
+    const chips = $("selectedReasonChips");
+    if (chips) {
+      chips.innerHTML = "";
+      chips.classList.toggle("has-items", count > 0);
+      selected.forEach(input => {
+        const chip = document.createElement("span");
+        chip.className = "selected-reason-chip";
+        const name = document.createElement("span");
+        name.textContent = input.dataset.nombre || input.value;
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "selected-reason-remove";
+        remove.textContent = "×";
+        remove.setAttribute("aria-label", `Quitar ${input.dataset.nombre || "motivo"} de la selección`);
+        remove.title = "Quitar de la selección";
+        remove.addEventListener("click", () => {
+          input.checked = false;
+          updateReasonCount();
+        });
+        chip.append(name, remove);
+        chips.appendChild(chip);
+      });
+    }
   };
 
   if (toggle && !toggle.dataset.bound) {
