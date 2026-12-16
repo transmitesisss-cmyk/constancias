@@ -69,6 +69,13 @@ const msg = (id, text, type = "") => {
 };
 
 let toastTimer = null;
+let toastCloseTimer = null;
+const closeToast = () => {
+  const e = $("toast"); if (!e || e.classList.contains("hidden")) return;
+  clearTimeout(toastTimer); clearTimeout(toastCloseTimer);
+  e.classList.add("toast-leaving");
+  toastCloseTimer = setTimeout(() => { e.classList.add("hidden"); e.classList.remove("toast-leaving"); }, 240);
+};
 const toast = (text, type = "info") => {
   const e = $("toast"); if (!e) return;
   const config={success:["✓","Listo"],error:["!","Ocurrió un problema"],warning:["⚠","Atención"],info:["i","Información"]};
@@ -77,10 +84,14 @@ const toast = (text, type = "info") => {
   const content=document.createElement("span"); content.className="toast-content";
   const heading=document.createElement("strong"); heading.className="toast-title"; heading.textContent=title;
   const body=document.createElement("span"); body.className="toast-message"; body.textContent=String(text??"");
+  const close=document.createElement("button"); close.className="toast-close"; close.type="button"; close.textContent="×";
+  close.setAttribute("aria-label","Cerrar notificación"); close.title="Cerrar";
+  close.addEventListener("click", closeToast);
   const progress=document.createElement("span"); progress.className="toast-progress";
-  content.append(heading,body); e.append(icon,content,progress);
+  content.append(heading,body); e.append(icon,content,close,progress);
   e.className=`toast toast-${type}`; e.setAttribute("role",type==="error"?"alert":"status"); e.classList.remove("hidden");
-  clearTimeout(toastTimer); toastTimer=setTimeout(()=>{e.classList.add("toast-leaving");setTimeout(()=>{e.classList.add("hidden");e.classList.remove("toast-leaving");},260);},4600);
+  clearTimeout(toastTimer); clearTimeout(toastCloseTimer);
+  toastTimer=setTimeout(closeToast,5000);
 };
 
 function showValidationModal(message) {
