@@ -356,7 +356,8 @@ $("mainNav").addEventListener("click", e => {
     registro: "Nueva constancia",
     historial: "Historial",
     personas: "Base de personas",
-    admin: "Gestión de motivos y personal"
+    admin: "Gestión de motivos y personal",
+    beta: "BETA · Nueva constancia"
   })[b.dataset.view];
 
 });
@@ -1948,3 +1949,148 @@ $("peopleRows").addEventListener("click", async e => {
     toast(`No se pudo abrir el registro: ${err.message || err}`);
   }
 });
+
+
+// ==========================================
+// BETA — CONSTANCIA DIGITAL SOBRE PLANTILLA
+// ==========================================
+(() => {
+  const fields = ["betaName","betaAffiliation","betaDate","betaCompany","betaEntry","betaExit","betaReason","betaResponsible"];
+  const templateDefault = "./plantilla-constancia.webp";
+  let customTemplateUrl = null;
+  const image = document.getElementById("betaDocumentImage");
+  const preview = document.getElementById("betaDocument");
+  if (!image || !preview) return;
+
+  const values = () => Object.fromEntries(fields.map(id => [id, document.getElementById(id)?.value || ""]));
+  const formatDate = value => {
+    if (!value) return "";
+    const [y,m,d] = value.split("-");
+    return `${d}/${m}/${y}`;
+  };
+  const formatTime = value => {
+    if (!value) return "";
+    const [h,m] = value.split(":");
+    const hour = Number(h) % 12 || 12;
+    return `${String(hour).padStart(2,"0")}:${m} ${Number(h) >= 12 ? "PM" : "AM"}`;
+  };
+  const displayValue = id => {
+    const v = document.getElementById(id)?.value || "";
+    if (id === "betaDate") return formatDate(v);
+    if (id === "betaEntry" || id === "betaExit") return formatTime(v);
+    return v.trim();
+  };
+  function render() {
+    fields.forEach(id => {
+      const node = preview.querySelector(`[data-field="${id}"]`);
+      if (node) node.textContent = displayValue(id);
+    });
+  }
+  fields.forEach(id => document.getElementById(id)?.addEventListener("input", render));
+  document.getElementById("betaDate").value = new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+  render();
+
+  document.getElementById("betaTemplateUpload")?.addEventListener("change", event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast("Selecciona un archivo de imagen válido.", "warning");
+      event.target.value = "";
+      return;
+    }
+    if (customTemplateUrl) URL.revokeObjectURL(customTemplateUrl);
+    customTemplateUrl = URL.createObjectURL(file);
+    image.src = customTemplateUrl;
+    document.getElementById("betaTemplateName").textContent = file.name;
+  });
+  document.getElementById("betaResetTemplate")?.addEventListener("click", () => {
+    if (customTemplateUrl) URL.revokeObjectURL(customTemplateUrl);
+    customTemplateUrl = null;
+    image.src = templateDefault;
+    document.getElementById("betaTemplateUpload").value = "";
+    document.getElementById("betaTemplateName").textContent = "Plantilla ISSS cargada";
+  });
+  document.getElementById("betaClear")?.addEventListener("click", () => {
+    fields.forEach(id => document.getElementById(id).value = "");
+    render();
+    document.getElementById("betaMessage").textContent = "Campos limpiados.";
+  });
+
+  function checkRequired() {
+    const missing = fields.filter(id => !document.getElementById(id).value.trim());
+    if (missing.length) {
+      document.getElementById(missing[0]).focus();
+      document.getElementById("betaMessage").textContent = "Completa todos los campos obligatorios antes de continuar.";
+      document.getElementById("betaMessage").className = "message error";
+      return false;
+    }
+    document.getElementById("betaMessage").className = "message";
+    return true;
+  }
+  document.getElementById("betaPrint")?.addEventListener("click", () => {
+    if (!checkRequired()) return;
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      toast("Permite las ventanas emergentes para imprimir.", "warning");
+      return;
+    }
+    const data = values();
+    const escHtml = str => String(str).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    const coords = {
+      betaName:[14.8,26.4], betaAffiliation:[20.0,34.8], betaDate:[68.5,34.8],
+      betaCompany:[15.8,48.1], betaEntry:[24.8,57.0], betaExit:[68.2,57.0],
+      betaReason:[13.8,64.8], betaResponsible:[32.8,74.0]
+    };
+    const spans = fields.map(id => {
+      const v = id==="betaDate" ? formatDate(data[id]) : (id==="betaEntry"||id==="betaExit" ? formatTime(data[id]) : data[id]);
+      const [x,y] = coords[id];
+      return `<span style="left:${x}%;top:${y}%">${escHtml(v)}</span>`;
+    }).join("");
+    const src = image.src;
+    printWindow.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Constancia de permanencia</title><style>
+      @page{size:landscape;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;width:100%;height:100%}
+      .sheet{position:relative;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center}
+      .paper{position:relative;width:min(100vw,calc(100vh * 2.084));aspect-ratio:1280/614}
+      img{width:100%;height:100%;display:block}.paper span{position:absolute;transform:translateY(-50%);font:600 1.35vw Arial,sans-serif;color:#111;white-space:nowrap;max-width:50%;overflow:hidden}
+      @media print{.paper{width:100vw}.paper span{font-size:1.35vw}}
+    </style></head><body><div class="sheet"><div class="paper"><img src="${src}">${spans}</div></div><script>window.onload=()=>{setTimeout(()=>window.print(),350)};<\/script></body></html>`);
+    printWindow.document.close();
+  });
+
+  document.getElementById("betaDownload")?.addEventListener("click", async () => {
+    if (!checkRequired()) return;
+    try {
+      const data = values();
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.src = image.src;
+      await new Promise((resolve,reject) => { img.onload=resolve; img.onerror=reject; });
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth || 1280;
+      canvas.height = img.naturalHeight || 614;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const coords = {
+        betaName:[.148,.264], betaAffiliation:[.20,.348], betaDate:[.685,.348],
+        betaCompany:[.158,.481], betaEntry:[.248,.570], betaExit:[.682,.570],
+        betaReason:[.138,.648], betaResponsible:[.328,.740]
+      };
+      const size = Math.max(15,canvas.width*.0135);
+      ctx.font = `600 ${size}px Arial`;
+      ctx.fillStyle="#111";
+      fields.forEach(id => {
+        const val = displayValue(id);
+        const [x,y] = coords[id];
+        ctx.fillText(val,canvas.width*x,canvas.height*y,{maxWidth:canvas.width*.58});
+      });
+      const link=document.createElement("a");
+      link.download=`constancia-${(data.betaAffiliation||"ISSS").replace(/\W/g,"")}.png`;
+      link.href=canvas.toDataURL("image/png");
+      link.click();
+      document.getElementById("betaMessage").textContent="Imagen descargada. Revisa el tamaño y la alineación antes de usarla.";
+    } catch(error) {
+      console.error("[BETA CONSTANCIA]",error);
+      toast("No se pudo generar la imagen. Prueba con una imagen JPG o PNG.", "error");
+    }
+  });
+})();
