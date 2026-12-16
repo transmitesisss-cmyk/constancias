@@ -962,6 +962,8 @@ function readForm() {
     duiPaciente: $("isCompanion").checked ? $("patientDui").value.trim() : "",
 
     fecha: $("issueDate").value,
+    fechaEntrada: $("issueDate").value,
+    fechaSalida: $("exitDate").value,
 
     horaEntrada: readTimeControl("entryTime"),
 
@@ -990,6 +992,8 @@ function readForm() {
     "nombre",
     "empresa",
     "fecha",
+    "fechaEntrada",
+    "fechaSalida",
     "horaEntrada",
     "quienEntregoId"
   ];
@@ -1006,8 +1010,12 @@ function readForm() {
     throw new Error("Selecciona al menos un motivo.");
   }
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.fecha)) {
-    throw new Error("Fecha inválida.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.fechaEntrada) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(v.fechaSalida)) {
+    throw new Error("Verifica las fechas de entrada y salida.");
+  }
+  if (v.fechaSalida < v.fechaEntrada) {
+    throw new Error("La fecha de salida no puede ser anterior a la fecha de entrada. Si salió después de medianoche, selecciona el día siguiente.");
   }
 
   return v;
@@ -1069,9 +1077,8 @@ function showDuplicate(data) {
 
         <b>${esc(d.motivo)}</b><br>
 
-        Fecha: ${esc(d.fecha)} ·
-        Entrada: ${esc(displayTime12(d.horaEntrada))} ·
-        Salida: ${esc(displayTime12(d.horaSalida))}<br>
+        Entrada: ${esc(d.fechaEntrada || d.fecha)} · ${esc(displayTime12(d.horaEntrada))}<br>
+        Salida: ${esc(d.fechaSalida || d.fecha)} · ${esc(displayTime12(d.horaSalida))}<br>
 
         Entregó: ${esc(d.quienEntrego)}<br>
 
@@ -1578,7 +1585,8 @@ async function loadHistory() {
             <td>${esc(d.duiAfiliacion)}</td>
             <td>${esc(d.motivo)}${d.esAcompanante ? `<br><small>Acompañante de: ${esc(d.nombrePaciente || "")} · DUI: ${esc(d.duiPaciente || "")}</small>` : ""}</td>
             <td>
-              ${esc(displayTime12(d.horaEntrada))} – ${esc(displayTime12(d.horaSalida))}
+              <small>Entrada: ${esc(d.fechaEntrada || d.fecha)} · ${esc(displayTime12(d.horaEntrada))}</small><br>
+              <small>Salida: ${esc(d.fechaSalida || d.fecha)} · ${esc(displayTime12(d.horaSalida))}</small>
             </td>
             <td>
               <div class="history-actions">
@@ -1780,8 +1788,9 @@ function printRecord(d) {
       </p>` : ""}
 
       <p>
-        Fecha: ${esc(d.fecha)}<br>
+        Fecha de entrada: ${esc(d.fechaEntrada || d.fecha)}<br>
         Hora de entrada: ${esc(displayTime12(d.horaEntrada))}<br>
+        Fecha de salida: ${esc(d.fechaSalida || d.fecha)}<br>
         Hora de salida: ${esc(displayTime12(d.horaSalida))}<br>
         Centro: ${esc(d.centroNombre)}<br>
         Entregó: ${esc(d.quienEntrego)}
