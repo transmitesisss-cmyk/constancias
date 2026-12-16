@@ -285,6 +285,13 @@
             <span id="betaTemplateName" class="message">Plantilla ISSS cargada</span>
           </div>
 
+          <div class="beta-ocr-panel">
+            <div class="beta-ocr-heading"><div><b>✦ Reconocer datos de la fotografía</b><small>Lee el texto impreso y manuscrito e intenta completar los campos automáticamente.</small></div><span class="beta-ocr-tag">OCR</span></div>
+            <button id="betaReadImage" class="btn primary" type="button">✦ Leer datos de esta imagen</button>
+            <div id="betaOcrStatus" class="beta-ocr-status" role="status" aria-live="polite">Sube una fotografía de una constancia ya llenada y pulsa “Leer datos”.</div>
+            <div class="beta-ocr-progress hidden" id="betaOcrProgress"><span id="betaOcrProgressBar"></span></div>
+            <small class="beta-ocr-warning">El reconocimiento de escritura a mano puede cometer errores. Revisa y corrige todos los campos antes de imprimir.</small>
+          </div>
           <div class="beta-image-tools">
             <div class="beta-tool-title"><b>Ajustar fotografía</b><small>Gira la imagen y corrige el encuadre. Los cambios también se aplican al imprimir y descargar.</small></div>
             <div class="beta-tool-buttons">
@@ -367,6 +374,6 @@
     </div>
   </div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script> <script type="module" src="./app.js?v=20261216-beta-constancia"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>\n  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script> <script type="module" src="./app.js?v=20261216-beta-constancia"></script>
 </body>
 </html>

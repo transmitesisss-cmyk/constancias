@@ -539,3 +539,13 @@ hr,.divider{border-color:rgba(21,145,234,.14)!important}
 .beta-adjust-grid input{grid-column:1/-1;width:100%;accent-color:#2563a6}
 .beta-document>img{transform-origin:center center;will-change:transform}
 @media(max-width:650px){.beta-adjust-grid{grid-template-columns:1fr}.beta-tool-buttons .btn{flex:1 1 100%}}
+
+.beta-ocr-panel{margin:16px 0;padding:16px;border:1px solid #b9d5ee;border-radius:13px;background:linear-gradient(135deg,#f1f8ff,#fff)}
+.beta-ocr-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.beta-ocr-heading b,.beta-ocr-heading small{display:block}.beta-ocr-heading b{font-size:13px;color:#164f83}.beta-ocr-heading small{font-size:11px;color:#647b94;margin-top:4px;line-height:1.5}
+.beta-ocr-tag{font-size:10px;font-weight:800;letter-spacing:.8px;padding:6px 9px;border-radius:20px;background:#dceeff;color:#15558c}
+.beta-ocr-status{font-size:11px;color:#506176;margin-top:9px;line-height:1.5}
+.beta-ocr-status.error{color:#b42318}.beta-ocr-status.success{color:#16804a}
+.beta-ocr-progress{height:7px;background:#dce8f3;border-radius:20px;overflow:hidden;margin-top:10px}
+.beta-ocr-progress span{display:block;width:0;height:100%;background:#2176bd;transition:width .2s}
+.beta-ocr-warning{display:block;margin-top:10px;font-size:10px;color:#8a5b16;line-height:1.5}

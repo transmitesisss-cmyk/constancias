@@ -1994,6 +1994,123 @@ $("peopleRows").addEventListener("click", async e => {
   });
   updateImageTransform();
 
+  // OCR: procesa la fotografía cargada e intenta extraer campos de la constancia.
+  const ocrButton = document.getElementById("betaReadImage");
+  const ocrStatus = document.getElementById("betaOcrStatus");
+  const ocrProgress = document.getElementById("betaOcrProgress");
+  const ocrBar = document.getElementById("betaOcrProgressBar");
+  const setOcrStatus = (message, type="") => {
+    ocrStatus.textContent = message;
+    ocrStatus.className = `beta-ocr-status ${type}`;
+  };
+  const normalizeOcr = text => text
+    .replace(/[|]/g,"I")
+    .replace(/\s+/g," ")
+    .trim();
+  const captureAfter = (text, label, stopLabels) => {
+    const lines = text.split(/\n+/).map(normalizeOcr).filter(Boolean);
+    const labelRx = new RegExp(label,"i");
+    const stopRx = new RegExp(stopLabels,"i");
+    for (let i=0;i<lines.length;i++) {
+      if (labelRx.test(lines[i])) {
+        let value = lines[i].replace(labelRx,"").replace(/^[:.\s-]+/,"").trim();
+        if (value.length < 2 && lines[i+1] && !stopRx.test(lines[i+1])) value = lines[i+1];
+        if (value.length > 1 && !stopRx.test(value)) return value.replace(/[_|]+/g," ").trim();
+      }
+    }
+    return "";
+  };
+  const fillIfFound = (id, value) => {
+    const input = document.getElementById(id);
+    if (!input || !value) return false;
+    input.value = value.slice(0, input.maxLength > 0 ? input.maxLength : 200);
+    input.dispatchEvent(new Event("input",{bubbles:true}));
+    return true;
+  };
+  function extractConstanciaData(raw) {
+    const text = raw.replace(/\r/g,"\n");
+    const flat = normalizeOcr(text);
+    const found = {};
+    // Texto junto a las etiquetas; la escritura manuscrita puede aparecer en líneas separadas.
+    found.betaName = captureAfter(text, String.raw`NOMBRE\s*:?\s*`, String.raw`N[°ºO]\s*AFILIACI[ÓO]N|EMPRESA|FECHA|HORA|MOTIVO`);
+    found.betaCompany = captureAfter(text, String.raw`EMPRESA\s*:?\s*`, String.raw`HORA|MOTIVO|NOMBRE|FECHA`);
+    found.betaReason = captureAfter(text, String.raw`MOTIVO\s*:?\s*`, String.raw`NOMBRE\s*DEL\s*RESPONSABLE|FIRMA|SELLO`);
+    found.betaResponsible = captureAfter(text, String.raw`NOMBRE\s*DEL\s*RESPONSABLE\s*:?\s*`, String.raw`FIRMA|SELLO|NOTA`);
+    const affiliationLabel = flat.match(/AFILIACI[ÓO]N[^0-9]{0,35}([0-9][0-9\s-]{6,18}[0-9])/i);
+    if (affiliationLabel) found.betaAffiliation = affiliationLabel[1].replace(/\D/g,"").slice(0,10);
+    else {
+      const numberRuns = [...flat.matchAll(/\b\d[\d\s-]{7,12}\b/g)].map(m=>m[0].replace(/\D/g,""));
+      if (numberRuns.length) found.betaAffiliation = numberRuns.sort((a,b)=>b.length-a.length)[0].slice(0,10);
+    }
+    const dateMatch = flat.match(/\b(0?[1-9]|[12]\d|3[01])[\s./-]+(0?[1-9]|1[0-2])[\s./-]+(20\d{2})\b/);
+    if (dateMatch) found.betaDate = `${dateMatch[3]}-${String(dateMatch[2]).padStart(2,"0")}-${String(dateMatch[1]).padStart(2,"0")}`;
+    const timeMatches = [...flat.matchAll(/\b(0?[1-9]|1[0-2])[:.]([0-5]\d)\s*(a\.?\s*m\.?|p\.?\s*m\.?)\b/gi)];
+    if (timeMatches[0]) {
+      let h=Number(timeMatches[0][1])%12;
+      if (/p/i.test(timeMatches[0][3])) h+=12;
+      found.betaEntry=`${String(h).padStart(2,"0")}:${timeMatches[0][2]}`;
+    }
+    if (timeMatches[1]) {
+      let h=Number(timeMatches[1][1])%12;
+      if (/p/i.test(timeMatches[1][3])) h+=12;
+      found.betaExit=`${String(h).padStart(2,"0")}:${timeMatches[1][2]}`;
+    }
+    return found;
+  }
+  ocrButton?.addEventListener("click", async () => {
+    if (!image.complete || !image.naturalWidth) {
+      setOcrStatus("Primero sube una fotografía válida del formulario.","error"); return;
+    }
+    if (!window.Tesseract?.recognize) {
+      setOcrStatus("No se pudo cargar el motor de lectura. Revisa tu conexión a internet y vuelve a intentar.","error"); return;
+    }
+    ocrButton.disabled = true;
+    ocrButton.textContent = "Analizando fotografía…";
+    ocrProgress.classList.remove("hidden");
+    ocrBar.style.width="0%";
+    setOcrStatus("Preparando imagen. El análisis puede tardar unos segundos…");
+    try {
+      // Aplica rotación, zoom y encuadre antes de enviar la imagen al motor OCR.
+      const source = document.createElement("canvas");
+      const swap = Math.abs(adjust.rotation % 180) === 90;
+      source.width = swap ? image.naturalHeight : image.naturalWidth;
+      source.height = swap ? image.naturalWidth : image.naturalHeight;
+      const c = source.getContext("2d");
+      c.translate(source.width/2 + source.width*adjust.x/100, source.height/2 + source.height*adjust.y/100);
+      c.rotate(adjust.rotation*Math.PI/180);
+      c.scale(adjust.zoom,adjust.zoom);
+      c.drawImage(image,-image.naturalWidth/2,-image.naturalHeight/2,image.naturalWidth,image.naturalHeight);
+      const result = await window.Tesseract.recognize(source,"spa+eng",{
+        logger: info => {
+          if (info.status === "recognizing text" && typeof info.progress === "number") {
+            ocrBar.style.width = `${Math.round(info.progress*100)}%`;
+            setOcrStatus(`Leyendo texto de la fotografía… ${Math.round(info.progress*100)}%`);
+          } else if (info.status) setOcrStatus("Reconociendo letras y números…");
+        }
+      });
+      const detected = extractConstanciaData(result.data?.text || "");
+      const labels = {
+        betaName:"nombre", betaAffiliation:"afiliación", betaDate:"fecha",
+        betaCompany:"empresa", betaEntry:"hora de entrada", betaExit:"hora de salida",
+        betaReason:"motivo", betaResponsible:"responsable"
+      };
+      const filled = Object.entries(detected).filter(([id,value])=>fillIfFound(id,value)).map(([id])=>labels[id]);
+      render();
+      if (filled.length) {
+        setOcrStatus(`Lectura terminada. Se completaron ${filled.length} campo(s): ${filled.join(", ")}. Revisa cada dato; los manuscritos pueden necesitar corrección.`,"success");
+      } else {
+        setOcrStatus("La imagen se analizó, pero no se pudieron identificar datos con suficiente claridad. Prueba con una foto más nítida, derecha y bien iluminada, o completa los campos manualmente.","error");
+      }
+    } catch (error) {
+      console.error("[BETA OCR]",error);
+      setOcrStatus("No se pudo analizar la imagen. Comprueba tu conexión y prueba con una fotografía JPG o PNG más clara.","error");
+    } finally {
+      ocrButton.disabled=false;
+      ocrButton.textContent="✦ Leer datos de esta imagen";
+      setTimeout(()=>ocrProgress.classList.add("hidden"),1200);
+    }
+  });
+
   const values = () => Object.fromEntries(fields.map(id => [id, document.getElementById(id)?.value || ""]));
   const formatDate = value => {
     if (!value) return "";
