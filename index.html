@@ -63,6 +63,9 @@
 <style id="auth-view-guard">#appView.hidden{display:none!important}#loginView.hidden{display:none!important}</style>
 </head>
 <body>
+  <div id="pageProgress" class="page-progress" role="progressbar" aria-label="Cargando página" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <span class="page-progress-bar"></span>
+  </div>
   <div id="authLoading" role="status" aria-live="polite">
     <div class="auth-loading-card">
       <div class="auth-loading-logo">ISSS</div>
@@ -316,6 +319,94 @@
     </div>
   </div>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script> <script type="module" src="./app.js?v=20261214-search-toast-motion"></script>
+
+<script>
+(() => {
+  const root = document.getElementById("pageProgress");
+  if (!root) return;
+  const bar = root.querySelector(".page-progress-bar");
+  let value = 0;
+  let timer = null;
+  let finishTimer = null;
+  let active = false;
+
+  const paint = next => {
+    value = Math.max(value, Math.min(100, next));
+    root.setAttribute("aria-valuenow", String(Math.round(value)));
+    bar.style.width = value + "%";
+  };
+
+  const start = () => {
+    clearInterval(timer);
+    clearTimeout(finishTimer);
+    active = true;
+    root.classList.remove("is-complete", "is-hidden");
+    paint(8);
+    timer = setInterval(() => {
+      if (!active || value >= 90) return;
+      const remaining = 90 - value;
+      paint(value + Math.max(0.35, remaining * 0.075));
+    }, 120);
+  };
+
+  const complete = () => {
+    if (!active) return;
+    active = false;
+    clearInterval(timer);
+    paint(100);
+    root.classList.add("is-complete");
+    finishTimer = setTimeout(() => {
+      root.classList.add("is-hidden");
+      setTimeout(() => {
+        if (!active) {
+          paint(0);
+          root.classList.remove("is-complete");
+        }
+      }, 220);
+    }, 260);
+  };
+
+  // Initial document load.
+  start();
+  if (document.readyState === "complete") {
+    requestAnimationFrame(complete);
+  } else {
+    window.addEventListener("load", complete, { once: true });
+  }
+
+  // Internal SPA navigation (menu tabs) and same-origin page links.
+  document.addEventListener("click", event => {
+    const navButton = event.target.closest(".nav-item, [data-page-nav]");
+    const link = event.target.closest("a[href]");
+    let shouldTrack = Boolean(navButton);
+
+    if (link && !event.defaultPrevented && event.button === 0 &&
+        !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey &&
+        (!link.target || link.target === "_self") && !link.hasAttribute("download")) {
+      try {
+        const destination = new URL(link.href, window.location.href);
+        shouldTrack = shouldTrack || destination.origin === window.location.origin;
+      } catch (_) {}
+    }
+
+    if (shouldTrack) {
+      start();
+      // SPA tabs do not trigger a browser load event; finish after the view transition.
+      finishTimer = setTimeout(complete, 520);
+    }
+  });
+
+  window.addEventListener("popstate", () => {
+    start();
+    finishTimer = setTimeout(complete, 520);
+  });
+  window.addEventListener("hashchange", () => {
+    start();
+    finishTimer = setTimeout(complete, 420);
+  });
+})();
+</script>
+
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script> <script type="module" src="./app.js?v=20261218-progressbar"></script>
 </body>
 </html>

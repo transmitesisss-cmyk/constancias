@@ -74,7 +74,7 @@ const msg = (id, text, type = "") => {
 let toastTimer = null;
 const toast = (text, type = "info") => {
   const e = $("toast"); if (!e) return;
-  const config={success:["✓","Listo"],error:["!","Ocurrió un problema"],warning:["⚠","Atención"],info:["i","Información"]};
+  const config={success:["✓","Cambios guardados"],error:["×","No se pudo completar"],warning:["!","Revisa este dato"],info:["i","Información"]};
   const [symbol,title]=config[type]||config.info; e.replaceChildren();
   const icon=document.createElement("span"); icon.className="toast-icon"; icon.textContent=symbol;
   const content=document.createElement("span"); content.className="toast-content";

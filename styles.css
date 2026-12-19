@@ -612,3 +612,103 @@ body.modal-open { overflow: hidden; }
   #previewPromptModal .modal-actions { flex-direction: column-reverse; }
   #previewPromptModal .modal-actions button { width: 100%; }
 }
+
+
+/* GitHub-style top loading indicator */
+.page-progress{
+  position:fixed;
+  inset:0 0 auto 0;
+  width:100%;
+  height:3px;
+  z-index:99999;
+  overflow:hidden;
+  pointer-events:none;
+  opacity:1;
+  transition:opacity .18s ease;
+}
+.page-progress.is-hidden{opacity:0}
+.page-progress-bar{
+  display:block;
+  width:0;
+  height:100%;
+  border-radius:0 3px 3px 0;
+  background:#2f81f7;
+  box-shadow:0 0 8px rgba(47,129,247,.45);
+  transition:width .22s cubic-bezier(.2,.75,.25,1);
+}
+.page-progress.is-complete .page-progress-bar{
+  background:#2fba68;
+  transition:width .16s ease-out;
+}
+@media(prefers-reduced-motion:reduce){
+  .page-progress,.page-progress-bar{transition:none!important}
+}
+
+
+
+/* Toast estilo referencia: tarjeta clara, icono de estado y progreso inferior */
+.toast{
+  position:fixed!important;
+  top:auto!important;
+  right:22px!important;
+  bottom:22px!important;
+  left:auto!important;
+  z-index:100000!important;
+  display:flex!important;
+  align-items:center!important;
+  gap:14px!important;
+  width:min(390px,calc(100vw - 32px))!important;
+  min-height:88px!important;
+  padding:18px 20px 23px!important;
+  overflow:hidden!important;
+  color:#171b18!important;
+  background:#f8faf7!important;
+  border:1px solid rgba(255,255,255,.96)!important;
+  border-radius:18px!important;
+  box-shadow:0 18px 48px rgba(0,0,0,.28),0 3px 12px rgba(0,0,0,.12)!important;
+  backdrop-filter:blur(16px)!important;
+  -webkit-backdrop-filter:blur(16px)!important;
+  animation:toastReferenceIn .34s cubic-bezier(.18,.78,.24,1) both!important;
+}
+.toast:after{display:none!important}
+.toast-icon{
+  width:42px!important;height:42px!important;flex:0 0 42px!important;
+  display:grid!important;place-items:center!important;
+  border-radius:50%!important;
+  font-size:21px!important;font-weight:900!important;
+  color:#087b36!important;background:#b8f6cb!important;
+  box-shadow:0 2px 8px rgba(28,190,83,.16),inset 0 1px rgba(255,255,255,.8)!important;
+}
+.toast-content{display:flex!important;flex-direction:column!important;gap:2px!important;min-width:0!important}
+.toast-title{font-size:15px!important;line-height:1.2!important;font-weight:850!important;letter-spacing:.005em!important;color:#161b18!important}
+.toast-message{font-size:13px!important;line-height:1.4!important;color:#4d5750!important;overflow-wrap:anywhere!important}
+.toast-progress{
+  position:absolute!important;left:18px!important;right:18px!important;bottom:8px!important;
+  width:auto!important;height:3px!important;border-radius:99px!important;
+  background:#e1e6e1!important;overflow:hidden!important;
+  transform:none!important;opacity:1!important;
+}
+.toast-progress:after{
+  content:"";display:block;width:100%;height:100%;border-radius:inherit;
+  transform-origin:left;animation:toastReferenceProgress 4.6s linear forwards;
+  background:#20d65b;
+}
+.toast-success .toast-icon{color:#087b36!important;background:#b8f6cb!important}
+.toast-success .toast-progress:after{background:#20d65b}
+.toast-warning .toast-icon{color:#8a5700!important;background:#ffedbd!important}
+.toast-warning .toast-progress:after{background:#e6a323}
+.toast-error .toast-icon{color:#a51e1e!important;background:#ffd2d2!important}
+.toast-error .toast-progress:after{background:#e34a4a}
+.toast-info .toast-icon{color:#075b9c!important;background:#d6ebff!important}
+.toast-info .toast-progress:after{background:#258de0}
+.toast-leaving{animation:toastReferenceOut .24s ease forwards!important}
+@keyframes toastReferenceIn{from{opacity:0;transform:translate3d(0,18px,0) scale(.97)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes toastReferenceOut{to{opacity:0;transform:translate3d(0,12px,0) scale(.98)}}
+@keyframes toastReferenceProgress{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media(max-width:600px){
+  .toast{right:12px!important;bottom:14px!important;left:12px!important;width:auto!important;min-height:78px!important;padding:15px 16px 21px!important;gap:12px!important}
+  .toast-icon{width:38px!important;height:38px!important;flex-basis:38px!important;font-size:19px!important}
+  .toast-title{font-size:14px!important}
+  .toast-message{font-size:12px!important}
+  .toast-progress{left:15px!important;right:15px!important;bottom:7px!important}
+}
