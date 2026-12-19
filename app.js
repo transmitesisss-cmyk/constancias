@@ -929,6 +929,12 @@ function updateSuggestedExitFromEntry() {
 async function searchPerson() {
   const raw=$("personId").value.trim(), button=$("searchPerson"), originalLabel=button.innerHTML;
   if(!raw){toast("Escribe un DUI o número de afiliación para iniciar la búsqueda.","warning");$("personId").focus();return;}
+
+  // Al iniciar una búsqueda, ambas fechas se actualizan al día actual.
+  const searchDate = today();
+  $("issueDate").value = searchDate;
+  $("exitDate").value = searchDate;
+
   button.disabled=true; button.classList.add("is-searching"); button.innerHTML='<span class="search-spinner" aria-hidden="true"></span> Buscando…';
   msg("personStatus","Consultando la base compartida de personas…","loading");
   try {
