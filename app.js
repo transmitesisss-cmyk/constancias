@@ -451,6 +451,9 @@ function updateExitNow() {
   updateTimeAmPm(id);
 });
 
+$("entryTime").addEventListener("change", updateSuggestedExitFromEntry);
+$("entryTime").addEventListener("blur", updateSuggestedExitFromEntry);
+$("entryPeriod").addEventListener("change", updateSuggestedExitFromEntry);
 $("updateExitNow").addEventListener("click", updateExitNow);
 $("entryTime").value = "";
 $("exitTime").value = "";
@@ -904,13 +907,23 @@ $("personId").addEventListener("keydown", e => {
 });
 
 
-function captureEntryAndSuggestedExit() {
-  const now = new Date();
-  const exitSuggested = new Date(now.getTime() + 3 * 60 * 1000);
-  const localDate = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
-  $("issueDate").value = localDate;
-  setTimeControl("entryTime", now);
-  setTimeControl("exitTime", exitSuggested);
+function updateSuggestedExitFromEntry() {
+  const raw = $("entryTime").value.trim();
+  if (!raw) return;
+  try {
+    const entryTime = normalizeTime12(`${raw} ${$("entryPeriod").value}`);
+    const match = entryTime.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (!match) return;
+    let hours = Number(match[1]) % 12;
+    if (match[3].toUpperCase() === "PM") hours += 12;
+    const minutes = Number(match[2]);
+    const base = new Date();
+    base.setHours(hours, minutes, 0, 0);
+    const suggestedExit = new Date(base.getTime() + 3 * 60 * 1000);
+    setTimeControl("exitTime", suggestedExit);
+  } catch (_) {
+    // Keep the exit time unchanged while the entry time is incomplete or invalid.
+  }
 }
 
 async function searchPerson() {
@@ -927,7 +940,6 @@ async function searchPerson() {
       if(matches.length===1) snap=matches[0];
       else if(matches.length>1){foundPerson=null;msg("personStatus",`Se encontraron ${matches.length} coincidencias. Usa el DUI o afiliación exactos.`,"warning");toast(`Hay ${matches.length} personas con nombres similares. Usa el DUI o afiliación para identificar la correcta.`,"warning");return;}
     }
-    captureEntryAndSuggestedExit();
     if(snap&&snap.exists()){
       foundPerson={id:snap.id,...snap.data()};
       $("personName").value=foundPerson.nombre||""; $("personCompany").value=foundPerson.empresa||"";
