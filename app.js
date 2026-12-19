@@ -1463,26 +1463,24 @@ $("exportMonthlyReport").addEventListener("click", async () => {
 
     const wb = window.XLSX.utils.book_new();
 
+    // Columnas solicitadas para el reporte mensual.
+    // No incluir campos internos, teléfonos, correo, estado ni ID.
     const headers = [
       "Fecha",
       "Nombre completo",
       "DUI / Afiliación",
       "Empresa",
-      "Tipo de persona",
-      "Teléfono",
       "¿Es acompañante?",
       "Parentesco con el paciente",
       "Nombre del paciente",
-      "DUI del paciente",
       "Motivo",
+      "Fecha de entrada",
       "Hora de entrada",
+      "Fecha de salida",
       "Hora de salida",
       "Quién entregó",
-      "Observaciones",
-      "Centro",
-      "Correo del centro",
-      "Estado",
-      "ID de constancia"
+      "Observación",
+      "Centro"
     ];
 
     let total = 0;
@@ -1511,21 +1509,17 @@ $("exportMonthlyReport").addEventListener("click", async () => {
         r.nombre || "",
         r.duiAfiliacion || "",
         r.empresa || "",
-        r.tipoPersona || "",
-        r.telefono || "",
         r.esAcompanante ? "Sí" : "No",
         r.parentescoPaciente || "",
         r.nombrePaciente || "",
-        r.duiPaciente || "",
         r.motivo || "",
+        r.fechaEntrada || r.fecha || "",
         displayTime12(r.horaEntrada),
+        r.fechaSalida || r.fecha || "",
         displayTime12(r.horaSalida),
         r.quienEntrego || "",
         r.observaciones || "",
-        r.centroNombre || currentCentre.nombre || centreId(),
-        r.correoCentro || "",
-        r.estado || "",
-        r.id
+        r.centroNombre || currentCentre.nombre || centreId()
       ]);
 
       const ws = window.XLSX.utils.aoa_to_sheet([
@@ -1543,25 +1537,21 @@ $("exportMonthlyReport").addEventListener("click", async () => {
       };
 
       ws["!cols"] = [
-        { wch: 12 },
-        { wch: 30 },
-        { wch: 19 },
-        { wch: 30 },
-        { wch: 20 },
-        { wch: 16 },
-        { wch: 16 },
-        { wch: 24 },
-        { wch: 30 },
-        { wch: 19 },
-        { wch: 25 },
-        { wch: 16 },
-        { wch: 16 },
-        { wch: 25 },
-        { wch: 40 },
-        { wch: 28 },
-        { wch: 30 },
-        { wch: 14 },
-        { wch: 30 }
+        { wch: 13 }, // Fecha
+        { wch: 30 }, // Nombre completo
+        { wch: 20 }, // DUI / Afiliación
+        { wch: 28 }, // Empresa
+        { wch: 16 }, // Es acompañante
+        { wch: 25 }, // Parentesco
+        { wch: 30 }, // Nombre del paciente
+        { wch: 28 }, // Motivo
+        { wch: 15 }, // Fecha de entrada
+        { wch: 16 }, // Hora de entrada
+        { wch: 15 }, // Fecha de salida
+        { wch: 16 }, // Hora de salida
+        { wch: 25 }, // Quién entregó
+        { wch: 40 }, // Observación
+        { wch: 28 }  // Centro
       ];
 
       const sheetName =
