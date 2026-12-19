@@ -903,6 +903,16 @@ $("personId").addEventListener("keydown", e => {
   if (e.key === "Enter") searchPerson();
 });
 
+
+function captureEntryAndSuggestedExit() {
+  const now = new Date();
+  const exitSuggested = new Date(now.getTime() + 3 * 60 * 1000);
+  const localDate = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
+  $("issueDate").value = localDate;
+  setTimeControl("entryTime", now);
+  setTimeControl("exitTime", exitSuggested);
+}
+
 async function searchPerson() {
   const raw=$("personId").value.trim(), button=$("searchPerson"), originalLabel=button.innerHTML;
   if(!raw){toast("Escribe un DUI o número de afiliación para iniciar la búsqueda.","warning");$("personId").focus();return;}
@@ -917,6 +927,7 @@ async function searchPerson() {
       if(matches.length===1) snap=matches[0];
       else if(matches.length>1){foundPerson=null;msg("personStatus",`Se encontraron ${matches.length} coincidencias. Usa el DUI o afiliación exactos.`,"warning");toast(`Hay ${matches.length} personas con nombres similares. Usa el DUI o afiliación para identificar la correcta.`,"warning");return;}
     }
+    captureEntryAndSuggestedExit();
     if(snap&&snap.exists()){
       foundPerson={id:snap.id,...snap.data()};
       $("personName").value=foundPerson.nombre||""; $("personCompany").value=foundPerson.empresa||"";
