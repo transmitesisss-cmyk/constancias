@@ -555,3 +555,60 @@ hr,.divider{border-color:rgba(21,145,234,.14)!important}
 .preview-prompt-card .modal-actions{justify-content:center;gap:10px;flex-wrap:wrap}
 .preview-prompt-card h3{margin-bottom:8px}
 .preview-prompt-card p{color:#61788e;line-height:1.55}
+
+
+/* Modal de previa: capa superior y presentación consistente */
+#previewPromptModal.modal {
+  position: fixed !important;
+  inset: 0 !important;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(5, 24, 45, .62) !important;
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
+  z-index: 99999 !important;
+}
+#previewPromptModal.modal.hidden { display: none !important; }
+#previewPromptModal .preview-prompt-card {
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  border: 1px solid rgba(255,255,255,.8);
+  border-radius: 26px;
+  padding: 30px 26px;
+  background: linear-gradient(145deg, #fff 0%, #f3f8ff 100%);
+  box-shadow: 0 30px 100px rgba(0, 20, 48, .38);
+  text-align: center;
+  transform: translateY(14px) scale(.97);
+  opacity: 0;
+  transition: transform .24s ease, opacity .24s ease;
+}
+#previewPromptModal.is-visible .preview-prompt-card {
+  transform: translateY(0) scale(1);
+  opacity: 1;
+}
+#previewPromptModal .validation-icon {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  border-radius: 20px;
+  color: #fff;
+  background: linear-gradient(135deg, #1591ea, #0870c5);
+  box-shadow: 0 10px 24px rgba(21,145,234,.28);
+  font-size: 27px;
+  font-weight: 800;
+}
+#previewPromptModal h3 { margin: 0 0 9px; color: #123454; font-size: 21px; }
+#previewPromptModal p { margin: 0; color: #5c7186; font-size: 14px; line-height: 1.55; }
+#previewPromptModal .modal-actions { justify-content: center; gap: 10px; margin-top: 23px; }
+#previewPromptModal .modal-actions button { min-width: 118px; min-height: 44px; border-radius: 13px; }
+body.modal-open { overflow: hidden; }
+@media (max-width: 520px) {
+  #previewPromptModal.modal { padding: 16px; }
+  #previewPromptModal .preview-prompt-card { padding: 26px 20px; border-radius: 22px; }
+  #previewPromptModal .modal-actions { flex-direction: column-reverse; }
+  #previewPromptModal .modal-actions button { width: 100%; }
+}

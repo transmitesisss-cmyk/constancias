@@ -1054,7 +1054,22 @@ $("saveConstancia").addEventListener("click", () => {
     clearForm(false);
     msg("saveMessage", "Constancia recibida y guardada en la cola local. Puedes registrar la siguiente.", "success");
     toast("Añadida a la cola. Puedes continuar con la siguiente persona.");
-    $("previewPromptModal").classList.remove("hidden");
+    const previewModal = $("previewPromptModal");
+    // Montarlo directamente en body evita que quede atrapado en un contenedor
+    // con transform/overflow o detrás de otros paneles de la aplicación.
+    if (previewModal.parentElement !== document.body) {
+      document.body.appendChild(previewModal);
+    }
+    previewModal.classList.remove("hidden");
+    previewModal.style.display = "grid";
+    previewModal.style.visibility = "visible";
+    previewModal.style.opacity = "1";
+    previewModal.style.zIndex = "99999";
+    document.body.classList.add("modal-open");
+    requestAnimationFrame(() => {
+      previewModal.classList.add("is-visible");
+      $("showConstanciaPreview")?.focus();
+    });
     processSyncQueue();
   } catch (e) {
     console.error("[COLA] No se pudo agregar el registro:", e);
@@ -1068,16 +1083,39 @@ $("saveConstancia").addEventListener("click", () => {
   }
 });
 
+function closeConstanciaPreviewModal() {
+  const modal = $("previewPromptModal");
+  modal.classList.add("hidden");
+  modal.classList.remove("is-visible");
+  modal.style.display = "none";
+  modal.style.visibility = "hidden";
+  document.body.classList.remove("modal-open");
+}
+
 $("skipConstanciaPreview").addEventListener("click", () => {
-  $("previewPromptModal").classList.add("hidden");
+  closeConstanciaPreviewModal();
   pendingConstanciaPreview = null;
 });
 
 $("showConstanciaPreview").addEventListener("click", () => {
-  $("previewPromptModal").classList.add("hidden");
+  closeConstanciaPreviewModal();
   const record = pendingConstanciaPreview;
   pendingConstanciaPreview = null;
   if (record) printRecord(record);
+});
+
+// Cerrar al pulsar fuera de la tarjeta o con Escape.
+$("previewPromptModal").addEventListener("click", (event) => {
+  if (event.target === $("previewPromptModal")) {
+    closeConstanciaPreviewModal();
+    pendingConstanciaPreview = null;
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("previewPromptModal").classList.contains("hidden")) {
+    closeConstanciaPreviewModal();
+    pendingConstanciaPreview = null;
+  }
 });
 
 // ==========================================
