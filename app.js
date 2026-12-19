@@ -46,6 +46,7 @@ let currentCentre = null;
 let isAdmin = false;
 let foundPerson = null;
 let pendingDuplicate = null;
+let pendingConstanciaPreview = null;
 
 const today = () => {
   const d = new Date();
@@ -1045,9 +1046,15 @@ $("saveConstancia").addEventListener("click", () => {
     syncQueueItems = updated;
     renderSyncQueue();
 
+    pendingConstanciaPreview = {
+      ...v,
+      centroNombre: currentCentre.nombre || "",
+      quienEntrego: v.quienEntrego || ""
+    };
     clearForm(false);
     msg("saveMessage", "Constancia recibida y guardada en la cola local. Puedes registrar la siguiente.", "success");
     toast("Añadida a la cola. Puedes continuar con la siguiente persona.");
+    $("previewPromptModal").classList.remove("hidden");
     processSyncQueue();
   } catch (e) {
     console.error("[COLA] No se pudo agregar el registro:", e);
@@ -1059,6 +1066,18 @@ $("saveConstancia").addEventListener("click", () => {
       toast(`No se pudo agregar la constancia: ${message}`, "error");
     }
   }
+});
+
+$("skipConstanciaPreview").addEventListener("click", () => {
+  $("previewPromptModal").classList.add("hidden");
+  pendingConstanciaPreview = null;
+});
+
+$("showConstanciaPreview").addEventListener("click", () => {
+  $("previewPromptModal").classList.add("hidden");
+  const record = pendingConstanciaPreview;
+  pendingConstanciaPreview = null;
+  if (record) printRecord(record);
 });
 
 // ==========================================

@@ -290,6 +290,17 @@
       <div class="modal-actions"><button id="cancelDuplicate" class="btn ghost">Revisar registro</button><button id="continueDuplicate" class="btn primary">Continuar con nueva constancia</button></div>
     </div>
   </div>
+  <div id="previewPromptModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="previewPromptTitle">
+    <div class="modal-card validation-card preview-prompt-card">
+      <div class="validation-icon">✓</div>
+      <h3 id="previewPromptTitle">Constancia guardada</h3>
+      <p>¿Deseas visualizar la previa de la constancia que acabas de registrar?</p>
+      <div class="modal-actions">
+        <button id="skipConstanciaPreview" class="btn ghost" type="button">Ahora no</button>
+        <button id="showConstanciaPreview" class="btn primary" type="button">Ver previa</button>
+      </div>
+    </div>
+  </div>
   <div id="validationModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="validationTitle">
     <div class="modal-card validation-card">
       <div class="validation-icon">!</div>
