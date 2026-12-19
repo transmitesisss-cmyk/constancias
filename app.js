@@ -1600,7 +1600,20 @@ $("exportMonthlyReport").addEventListener("click", async () => {
 });
 
 
+function renderTableSkeleton(targetId, columns = 6, rows = 4) {
+  const body = $(targetId);
+  if (!body) return;
+  body.innerHTML = Array.from({length: rows}, (_, row) => `
+    <tr class="skeleton-row" aria-hidden="true">
+      ${Array.from({length: columns}, (_, col) => `
+        <td><span class="skeleton-line ${col === 0 ? "short" : col === columns - 1 ? "action" : ""}" style="--sk-delay:${(row * 35) + (col * 25)}ms"></span></td>
+      `).join("")}
+    </tr>
+  `).join("");
+}
+
 async function loadHistory() {
+  renderTableSkeleton("historyRows", 6, 5);
   try {
     if (!centreId()) {
       throw new Error("El centro no tiene configurado centroId.");
@@ -1745,6 +1758,7 @@ async function loadHistory() {
 
   } catch (error) {
     console.error("[HISTORIAL]", error);
+    $("historyRows").innerHTML = '<tr><td colspan="6" class="empty">No se pudo cargar el historial. Intenta nuevamente.</td></tr>';
 
     toast(
       `No se pudo cargar el historial: ${
@@ -1897,7 +1911,7 @@ async function searchPeople() {
     return;
   }
   const body = $("peopleRows");
-  body.innerHTML = '<tr><td colspan="6" class="empty">Buscando...</td></tr>';
+  renderTableSkeleton("peopleRows", 6, 5);
   try {
     let docs = [];
     const exactKey = idKey(raw);

@@ -725,3 +725,12 @@ body.modal-open { overflow: hidden; }
   visibility:visible!important;
   pointer-events:auto!important;
 }
+
+
+/* Skeleton loader - ISSS blue glass shimmer */
+.skeleton-row td{padding:15px 12px!important}
+.skeleton-line{display:block;height:13px;width:min(100%,150px);min-width:56px;border-radius:999px;background:linear-gradient(100deg,#e8eef4 20%,#f8fbff 38%,#e8eef4 56%);background-size:220% 100%;animation:skeletonShimmer 1.25s ease-in-out infinite;animation-delay:var(--sk-delay,0ms)}
+.skeleton-line.short{width:64px}.skeleton-line.action{width:76px;height:28px;border-radius:9px}
+.skeleton-row td:nth-child(2) .skeleton-line{width:82%}.skeleton-row td:nth-child(3) .skeleton-line{width:68%}.skeleton-row td:nth-child(4) .skeleton-line{width:90%}.skeleton-row td:nth-child(5) .skeleton-line{width:74%}
+@keyframes skeletonShimmer{0%{background-position:100% 0}100%{background-position:-120% 0}}
+@media(prefers-reduced-motion:reduce){.skeleton-line{animation:none;background:#edf2f7}}
