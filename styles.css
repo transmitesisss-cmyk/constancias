@@ -712,3 +712,16 @@ body.modal-open { overflow: hidden; }
   .toast-message{font-size:12px!important}
   .toast-progress{left:15px!important;right:15px!important;bottom:7px!important}
 }
+
+
+/* FIX: never render the toast shell while it has no notification */
+#toast.toast.hidden,
+.toast.hidden{
+  display:none!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
+#toast.toast:not(.hidden){
+  visibility:visible!important;
+  pointer-events:auto!important;
+}
