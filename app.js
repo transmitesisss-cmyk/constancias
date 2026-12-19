@@ -1307,14 +1307,24 @@ function clearForm(clearMsg = true) {
   ].forEach(id => $(id).value = "");
 
   $("personType").value = "";
+  $("personName").classList.remove("field-found");
+  msg("personStatus", "");
   $("isCompanion").checked = false;
   $("companionFields").classList.add("hidden");
   ["patientRelationship", "patientName", "patientDui"].forEach(id => {
     $(id).value = "";
     $(id).required = false;
   });
+  $("entryPeriod").value = "AM";
+  $("exitPeriod").value = "AM";
   updateTimeAmPm("entryTime");
   document.querySelectorAll('input[name="reasonChoice"]').forEach(el => el.checked = false);
+  $("reasonCount").textContent = "Ningún motivo seleccionado";
+  $("selectedReasonChips").innerHTML = "";
+  $("selectedReasonChips").classList.remove("has-items");
+  $("reasonSearch").value = "";
+  $("reasonDropdown").classList.add("hidden");
+  $("reasonToggle").setAttribute("aria-expanded", "false");
   $("staffSelect").value = "";
 
   $("issueDate").value = today();
