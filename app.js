@@ -266,7 +266,7 @@ onAuthStateChanged(auth, async user => {
     $("issueDate").value = today();
     $("exitDate").value = today();
 
-    suggestExit();
+    updateExitNow();
 
     // ======================================
     // CARGAR MOTIVOS
@@ -431,9 +431,6 @@ function updateExitNow() {
   setTimeControl("exitTime", new Date());
 }
 
-function suggestExit() {
-  setTimeControl("exitTime", new Date(Date.now() + 10 * 60000));
-}
 
 ["entryTime", "exitTime"].forEach(id => {
   const input = $(id);
@@ -453,7 +450,6 @@ function suggestExit() {
   updateTimeAmPm(id);
 });
 
-$("suggestExit").addEventListener("click", suggestExit);
 $("updateExitNow").addEventListener("click", updateExitNow);
 $("entryTime").value = "";
 $("exitTime").value = "";
